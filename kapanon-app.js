@@ -32,6 +32,7 @@
   const newOfferNo = () => { const d = new Date(); return 'OE-' + String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0'); };
   const DEF = {
     name: 'Kapanon i ri', client: '', site: '', city: 'Elbasan',
+    form: 'std', W1: 10, H1: 8.2, W2: 10, H2: 3, annex: 1, roofHi: 'mono', crane: 5, craneH: 6.4, craneFam: 'HEA', craneSec: '', col2Sec: '', raf2Sec: '',
     L: 40, W: 20, H: 6, roof: 'duo', slopePct: 10, nSpans: 1, bayMax: 6, base: 'fixed', haunch: true, sockel: 0,
     roofType: 'panel', roofT: 40, roofCore: 'PU', wallType: 'panel', wallT: 40, wallCore: 'PU', skyPct: 0, pv: false, gExtra: 0.10,
     mezz: false, mL: 12, mW: 10, mH: 3.5, mUse: 'B', mQ: 5, mDeck: 'komp', mSlab: 12, mG2: 1.0, mGrid: 5, mBeamFam: 'IPE', mColFam: 'SHS',
@@ -93,13 +94,20 @@
   const profOpts = fams => [['', 'Automatik (më i lehti që kalon)']].concat(fams.reduce((a, f) => a.concat(E.SEC[f].map(s => [s.name, s.name])), []));
   const deg = () => (Math.atan(inp.slopePct / 100) * 180 / Math.PI);
   const SECTIONS = [
-    { id: 'obj', t: 'Objekti', open: true, ss: () => `${f1(inp.L)} × ${f1(inp.W)} × ${f1(inp.H)} m`, f: [
+    { id: 'obj', t: 'Objekti', open: true, ss: () => isStep() ? `${f1(inp.L)} × (${f1(inp.W1)} + ${inp.annex === 2 ? '2×' : ''}${f1(inp.W2)}) · ${f1(inp.H1)}/${f1(inp.H2)} m` : `${f1(inp.L)} × ${f1(inp.W)} × ${f1(inp.H)} m`, f: [
+      { k: 'form', l: 'Lloji', t: 'seg', w2: 1, o: [['std', 'Standard'], ['step', 'Me dy nivele']] },
       { k: 'L', l: 'Gjatësia', u: 'm', min: 6, max: 300, step: 0.5 },
-      { k: 'W', l: 'Gjerësia', u: 'm', min: 5, max: 120, step: 0.5 },
-      { k: 'H', l: 'Lartësia në strehë', u: 'm', min: 3, max: 16, step: 0.1 },
+      { k: 'W', l: 'Gjerësia', u: 'm', min: 5, max: 120, step: 0.5, show: () => !isStep() },
+      { k: 'H', l: 'Lartësia në strehë', u: 'm', min: 3, max: 16, step: 0.1, show: () => !isStep() },
+      { k: 'W1', l: 'Gjerësia · pjesa e lartë', u: 'm', min: 6, max: 40, step: 0.5, show: isStep },
+      { k: 'H1', l: 'Strehë · pjesa e lartë', u: 'm', min: 4, max: 16, step: 0.1, show: isStep, hint: () => 'në murin e jashtëm' },
+      { k: 'W2', l: 'Gjerësia · pjesa e ulët', u: 'm', min: 3, max: 30, step: 0.5, show: isStep },
+      { k: 'H2', l: 'Strehë · pjesa e ulët', u: 'm', min: 2.5, max: 10, step: 0.1, show: isStep, hint: () => res && res.geo && res.geo.step ? 'te kalimi +' + f2(res.geo.steps[0].y0) + ' · diferenca ' + f2(res.geo.hStep) + ' m' : '' },
+      { k: 'annex', l: 'Pjesa e ulët', t: 'seg', w2: 1, num: 1, show: isStep, o: [[1, 'Në njërën anë'], [2, 'Në të dyja anët']] },
       { k: 'slopePct', l: 'Pjerrësia e çatisë', u: '%', min: 3, max: 45, step: 0.5, hint: () => f1(deg()) + '° · kulmi ' + (res ? f2(res.cl.hr) + ' m' : '') },
-      { k: 'roof', l: 'Forma e çatisë', t: 'seg', w2: 1, o: [['duo', 'Me dy ujëra'], ['mono', 'Me një ujë']] },
-      { k: 'nSpans', l: 'Hapësira tërthore (kolona të ndërmjetme)', t: 'seg', w2: 1, num: 1, o: [[1, '1'], [2, '2'], [3, '3'], [4, '4']], hint: () => 'drita ' + f2(inp.W / inp.nSpans) + ' m' + (inp.W / inp.nSpans > 30 ? ' · mbi 30 m konsidero kolona të ndërmjetme' : '') },
+      { k: 'roof', l: 'Forma e çatisë', t: 'seg', w2: 1, show: () => !isStep(), o: [['duo', 'Me dy ujëra'], ['mono', 'Me një ujë']] },
+      { k: 'roofHi', l: 'Çatia e pjesës së lartë', t: 'seg', w2: 1, show: isStep, o: [['mono', 'Me një ujë (bie larg pjesës së ulët)'], ['duo', 'Me dy ujëra']] },
+      { k: 'nSpans', l: 'Hapësira tërthore (kolona të ndërmjetme)', t: 'seg', w2: 1, num: 1, show: () => !isStep(), o: [[1, '1'], [2, '2'], [3, '3'], [4, '4']], hint: () => 'drita ' + f2(inp.W / inp.nSpans) + ' m' + (inp.W / inp.nSpans > 30 ? ' · mbi 30 m konsidero kolona të ndërmjetme' : '') },
       { k: 'bayMax', l: 'Interaksi maks. i portaleve', u: 'm', min: 3, max: 9, step: 0.25, hint: () => res ? res.nFrames + ' portale × ' + f2(res.bay) + ' m' : '' },
       { k: 'sockel', l: 'Mur betoni (soklë)', u: 'm', min: 0, max: 3, step: 0.1 },
       { k: 'base', l: 'Bazamenti i kolonave', t: 'seg', w2: 1, o: [['fixed', 'I ngurtë (inkastruar)'], ['pinned', 'Me nyje']] },
@@ -116,7 +124,14 @@
       { k: 'gExtra', l: 'Instalime të varura', u: 'kN/m²', min: 0, max: 1.5, step: 0.05 },
       { k: 'pv', l: 'Panele fotovoltaike në çati (+0,15 kN/m²)', t: 'tog', w2: 1 }
     ] },
-    { id: 'mezz', t: 'Mezaninë / kat', ss: () => inp.mezz ? `${f1(inp.mL)} × ${f1(inp.mW)} · +${f2(inp.mH)}` : 'Jo', f: [
+    { id: 'crane', t: 'Vinçi urë', show: isStep, ss: () => +inp.crane > 0 ? fmt(+inp.crane, 1) + ' t · shina +' + f2(inp.craneH) : 'Pa vinç', f: [
+      { k: 'crane', l: 'Kapaciteti', t: 'seg', w2: 1, num: 1, o: [[0, 'Pa vinç'], [2, '2 t'], [3.2, '3,2 t'], [5, '5 t'], [10, '10 t']] },
+      { k: 'craneH', l: 'Koka e shinës', u: 'm', min: 2.5, max: 15, step: 0.05, show: () => +inp.crane > 0, hint: () => res && res.crane ? 'mbi shinë ' + f2(inp.H1 - res.crane.railTop) + ' m (duhen ~' + f2(res.crane.C.clr) + ')' : '' },
+      { k: 'craneFam', l: 'Trau i vinçit', t: 'seg', show: () => +inp.crane > 0, o: [['HEA', 'HEA'], ['IPE', 'IPE'], ['IPE+HEA', 'IPE ose HEA']] },
+      { k: 'craneSec', l: 'Trau i vinçit (manual)', t: 'sel', show: () => +inp.crane > 0, o: () => profOpts(inp.craneFam === 'IPE' ? ['IPE'] : inp.craneFam === 'HEA' ? ['HEA'] : ['IPE', 'HEA']), hint: () => res && res.crane ? 'zgjedhur: ' + res.crane.beam.sec.name : '' },
+      { k: '_craneNote', t: 'note', html: () => res && res.crane ? `Rrota maks. <b>${f1(res.crane.Pk)} kN</b> (me φ: ${f1(res.crane.Pd)}), min. ${f1(res.crane.Pmin)} kN · forca tërthore ${f1(res.crane.Ht)} kN/rrotë · drita e vinçit ${f2(res.crane.Lc)} m · shina ${res.crane.C.rail}. Vlera orientuese për vinç urë me një tra; konfirmohen me të dhënat e prodhuesit.` : '' }
+    ] },
+    { id: 'mezz', show: () => !isStep(), t: 'Mezaninë / kat', ss: () => inp.mezz ? `${f1(inp.mL)} × ${f1(inp.mW)} · +${f2(inp.mH)}` : 'Jo', f: [
       { k: 'mezz', l: 'Ka mezaninë ose kat të ndërmjetëm', t: 'tog', w2: 1 },
       { k: 'mL', l: 'Gjatësia', u: 'm', min: 2, max: 300, step: 0.5, show: () => inp.mezz, hint: () => inp.mL >= inp.L ? 'gjatësia e plotë' : '' },
       { k: 'mW', l: 'Gjerësia', u: 'm', min: 2, max: 120, step: 0.5, show: () => inp.mezz, hint: () => inp.mW >= inp.W ? 'gjerësia e plotë' : '' },
@@ -130,7 +145,7 @@
       { k: 'mBeamFam', l: 'Trarët', t: 'seg', show: () => inp.mezz, o: [['IPE', 'IPE'], ['HEA', 'HEA']] },
       { k: 'mColFam', l: 'Kolonat', t: 'seg', show: () => inp.mezz, o: [['SHS', 'Tub katror'], ['HEA', 'HEA']] }
     ] },
-    { id: 'st', t: 'Shkallët', ss: () => inp.stairs === 'none' ? 'Jo' : (inp.stairs === 'int' ? 'E brendshme' : 'E jashtme') + ' × ' + inp.stairCount, f: [
+    { id: 'st', show: () => !isStep(), t: 'Shkallët', ss: () => inp.stairs === 'none' ? 'Jo' : (inp.stairs === 'int' ? 'E brendshme' : 'E jashtme') + ' × ' + inp.stairCount, f: [
       { k: 'stairs', l: 'Shkalla', t: 'seg', w2: 1, o: [['none', 'Pa shkallë'], ['int', 'E brendshme'], ['ext', 'E jashtme']] },
       { k: 'stairShape', l: 'Forma', t: 'sel', show: () => inp.stairs !== 'none', o: [['auto', 'Automatike'], ['drejt', 'Drejt'], ['U', 'Me sheshpushim (U)']] },
       { k: 'stairW', l: 'Gjerësia', u: 'm', min: 0.7, max: 2.5, step: 0.05, show: () => inp.stairs !== 'none', hint: () => res && res.stairs ? res.stairs.n + ' ngritje × ' + fmt(res.stairs.riser * 100, 1) + ' cm' : '' },
@@ -157,6 +172,8 @@
       { k: 'rafFam', l: 'Trarët e çatisë', t: 'sel', o: [['IPE', 'Vetëm IPE'], ['both', 'IPE ose HEA'], ['HEA', 'Vetëm HEA']] },
       { k: 'colSec', l: 'Kolona (manuale)', t: 'sel', o: profOpts(['IPE', 'HEA']), hint: () => res ? 'zgjedhur: ' + res.frame.col.name : '' },
       { k: 'rafSec', l: 'Trau (manual)', t: 'sel', o: profOpts(['IPE', 'HEA']), hint: () => res ? 'zgjedhur: ' + res.frame.raf.name : '' },
+      { k: 'col2Sec', l: 'Kolona e pjesës së ulët (manuale)', t: 'sel', show: isStep, o: profOpts(['IPE', 'HEA']), hint: () => res && res.frame.col2 ? 'zgjedhur: ' + res.frame.col2.name : '' },
+      { k: 'raf2Sec', l: 'Trau i pjesës së ulët (manual)', t: 'sel', show: isStep, o: profOpts(['IPE', 'HEA']), hint: () => res && res.frame.raf2 ? 'zgjedhur: ' + res.frame.raf2.name : '' },
       { k: 'purlinFam', l: 'Riglat e çatisë', t: 'seg', o: [['RHS', 'Tub'], ['IPE', 'IPE']] },
       { k: 'purlinSec', l: 'Rigla (manuale)', t: 'sel', o: () => profOpts([inp.purlinFam]), hint: () => res ? 'zgjedhur: ' + res.purlin.sec.name : '' },
       { k: 'purlinCont', l: 'Riglat të vazhduara mbi 2 interakse', t: 'tog', w2: 1 },
@@ -191,6 +208,11 @@
     ] }
   ];
   const FIELD = {}; SECTIONS.forEach(s => s.f.forEach(f => { FIELD[f.k] = f; f.sec = s.id; }));
+  function isStep() { return inp.form === 'step'; }
+  const Wtot = () => isStep() ? inp.W1 + (inp.annex === 2 ? 2 : 1) * inp.W2 : inp.W;
+  function okAll(r) { return r.frame.ok && (!r.mezz || (r.mezz.sec1.u <= 1 && r.mezz.sec2.u <= 1 && r.mezz.col.u <= 1)) && r.purlin.u <= 1 && (!r.purlin2 || r.purlin2.u <= 1) && r.rail.u <= 1 && (!r.post || r.post.u <= 1) && (!r.crane || (r.crane.beam.u <= 1 && r.crane.cons.u <= 1)); }
+  const craneKey = cap => 'c' + String(cap).replace('.', '');
+  const cranePriced = () => res && res.crane && ((settings.prices.craneP || {})[craneKey(res.crane.cap)] || 0) > 0;
   function openSS() {
     const R = E.openingRows(inp), nd = R.doors.filter(d => d.type !== 'kemb').reduce((a, d) => a + d.n, 0), np = R.doors.filter(d => d.type === 'kemb').reduce((a, d) => a + d.n, 0), nw = R.wins.reduce((a, w) => a + w.n, 0);
     return nd + ' dyer · ' + np + ' këmb. · ' + nw + ' dritare';
@@ -200,7 +222,7 @@
     const el = $('#openUI'); if (!el || !window.OpenUI) return;
     openUI = OpenUI.mount(el, {
       get: () => ({ doors: inp.doors || [], wins: inp.wins || [] }),
-      H: () => inp.H,
+      H: side => !isStep() ? inp.H : (side === 'right' || (side === 'left' && inp.annex === 2)) ? inp.H2 : inp.H1,
       set: (doors, wins, typing) => { inp.doors = doors; inp.wins = wins; saveDraft(); const ss = $('#ss-open'); if (ss) ss.textContent = openSS(); schedule(typing ? 450 : 120); }
     });
   }
@@ -252,6 +274,7 @@
   }
   function refreshForm() {
     SECTIONS.forEach(s => {
+      const se = $('#sec-' + s.id); if (se) se.hidden = s.show ? !s.show() : false;
       const ss = $('#ss-' + s.id); if (ss) ss.textContent = s.ss();
       s.f.forEach(f => {
         const el = $(`#side [data-k="${f.k}"]`); if (!el) return;
@@ -282,6 +305,7 @@
     if (k === 'purlinFam') inp.purlinSec = '';
     if (k === 'railFam') inp.railSec = '';
     if (k === 'postFam') inp.postSec = '';
+    if (k === 'craneFam') inp.craneSec = '';
     if (k === 'mezz' && v && inp.stairs === 'none') inp.stairs = 'int';
     if (k === 'name') $('#projName').value = v;
     saveDraft();
@@ -303,9 +327,13 @@
   function buildEngIn() {
     const o = clone(inp);
     o.slope = inp.slopePct / 100;
-    ['colSec', 'rafSec', 'purlinSec', 'railSec', 'postSec'].forEach(k => { o[k] = inp[k] || null; });
+    ['colSec', 'rafSec', 'purlinSec', 'railSec', 'postSec', 'craneSec', 'col2Sec', 'raf2Sec'].forEach(k => { o[k] = inp[k] || null; });
     o.mW = Math.min(inp.mW, inp.W); o.mL = Math.min(inp.mL, inp.L);
     o.mH = Math.min(inp.mH, inp.H - 0.5);
+    if (inp.form === 'step') {
+      const nA = inp.annex === 2 ? 2 : 1;
+      Object.assign(o, { W: inp.W1 + nA * inp.W2, H: inp.H1, roof: inp.roofHi, nSpans: 1, mezz: false, stairs: 'none', annex: nA, crane: +inp.crane || 0, craneH: Math.min(inp.craneH, inp.H1 - 0.4) });
+    }
     return o;
   }
   function compute() {
@@ -318,7 +346,7 @@
       setStatus('bad', 'Gabim në llogaritje');
       return;
     }
-    const ok = res.frame.ok && (!res.mezz || (res.mezz.sec1.u <= 1 && res.mezz.sec2.u <= 1 && res.mezz.col.u <= 1)) && res.purlin.u <= 1 && res.rail.u <= 1 && (!res.post || res.post.u <= 1);
+    const ok = okAll(res);
     setStatus(ok ? 'ok' : 'bad', ok ? 'Struktura kalon · ' + fmt(res.frame.util, 2) : 'Struktura nuk kalon');
     const wb = $('#warnBar');
     const warns = res.warn.slice();
@@ -328,7 +356,7 @@
     refreshForm();
     renderKPIs();
     $('#lgM').hidden = !res.mezz; $('#lgS').hidden = !res.stairs;
-    $('#vDims').textContent = `${f2(inp.L)} × ${f2(inp.W)} m · H ${f2(inp.H)} m · ${res.nFrames} portale`;
+    $('#vDims').textContent = isStep() ? `${f2(inp.L)} × ${f2(Wtot())} m · H ${f2(inp.H1)} / ${f2(inp.H2)} m · ${res.nFrames} portale${res.crane ? ' · vinç ' + fmt(res.crane.cap, 1) + ' t' : ''}` : `${f2(inp.L)} × ${f2(inp.W)} m · H ${f2(inp.H)} m · ${res.nFrames} portale`;
     markDirty(['m3d', 'draw', 'calc', 'cost', 'offer']);
     renderVisible();
   }
@@ -374,6 +402,8 @@
   function renderReport() {
     const r = res, fr = r.frame, cl = r.cl, q = r.qty, b = r.brace, ctx = r.ctx;
     let h = '<div class="cards">';
+    if (r.step) h += frameCardStep(r) + craneCard(r);
+    else {
     h += `<section class="card"><h3>Korniza portale ${pill(fr.ok)}</h3>`;
     const mc = fr.members.col || { u: 0 }, mr = fr.members.raf || { u: 0 };
     h += urow('Kolona', fr.col.name + ' · ' + inp.grade, mc.u, mc.gov, esc(mc.combo || '') + ` · N ${fmt(mc.N, 0)} kN, M ${fmt(Math.abs(mc.M || 0), 0)} kNm`);
@@ -381,6 +411,7 @@
     h += urow('Zhvendosja vert.', fmt(fr.dv * 1000, 0) + ' / ' + fmt(fr.dvLim * 1000, 0) + ' mm', fr.uDv, 'G + S, në kulm (L/' + inp.limV + ')');
     h += urow('Zhvendosja horiz.', fmt(fr.dh * 1000, 0) + ' / ' + fmt(fr.dhLim * 1000, 0) + ' mm', fr.uDh, 'Era karakteristike, në strehë (H/' + inp.limH + ')');
     h += `<dl class="kv" style="margin-top:10px"><dt>Portale × interaksi</dt><dd>${r.nFrames} × ${f2(r.bay)} m</dd><dt>Drita e hapësirës</dt><dd>${f2(r.B)} m</dd><dt>Gjatësia e haunch-it</dt><dd>${fr.fr.Lh ? f2(fr.fr.Lh) + ' m' : '—'}</dd><dt>αcr minimal (Horne)</dt><dd>${fmt(fr.alphaMin, 1)}${fr.alphaMin < 10 ? ' · efektet P-Δ të amplifikuara' : ''}</dd><dt>Profile të provuara</dt><dd>${r.evals}</dd></dl></section>`;
+    }
     h += `<section class="card"><h3>Ngarkesat e projektimit</h3><dl class="kv">
       <dt>Mbulesa + rigla + instalime (G)</dt><dd>${f2(ctx.gRoof)} kN/m²</dd>
       <dt>Bora në tokë sk / në çati s</dt><dd>${f2(inp.sk)} / ${f2(cl.s)} kN/m²</dd>
@@ -389,9 +420,11 @@
       <dt>Sizmika ag · truall · q</dt><dd>${f2(inp.ag)} g · ${inp.soil} (S = ${f2(cl.soilS)}) · ${fmt(inp.q, 1)}</dd>
       <dt>Spektri i projektimit Sd</dt><dd>${f2(cl.Sd)} g</dd>
       ${inp.pv ? '<dt>Panele fotovoltaike</dt><dd>0,15 kN/m²</dd>' : ''}
+      ${cl.drift ? `<dt>Bora e grumbulluar te kalimi</dt><dd>μ2 = ${f2(cl.drift.mu2)} · ls = ${f1(cl.drift.ls)} m · h = ${f2(cl.drift.h)} m</dd>` : ''}
       </dl></section>`;
     h += `<section class="card"><h3>Elementet dytësore</h3>`;
-    h += urow('Rigla çatie', r.purlin.sec.name + ' · @' + f2(r.purlin.sp) + ' m', r.purlin.u, r.purlin.gov, r.purlin.cont ? 'e vazhduar' : 'e thjeshtë');
+    h += urow(r.purlin2 ? 'Rigla çatie · e lartë' : 'Rigla çatie', r.purlin.sec.name + ' · @' + f2(r.purlin.sp) + ' m', r.purlin.u, r.purlin.gov, r.purlin.cont ? 'e vazhduar' : 'e thjeshtë');
+    if (r.purlin2) h += urow('Rigla çatie · e ulët', r.purlin2.sec.name + ' · @' + f2(r.purlin2.sp) + ' m', r.purlin2.u, r.purlin2.gov, 's = ' + f2(r.purlin2.sRoof) + ' kN/m² pranë kalimit');
     h += urow('Rigla fasade', r.rail.sec.name + ' · @' + f2(r.rail.sp) + ' m', r.rail.u, r.rail.gov);
     if (r.post) h += urow('Kolona ballore', r.post.sec.name + ' · h ' + f2(r.post.hMax) + ' m', r.post.u, r.post.gov);
     h += urow('Kontr. çatie', b.roofRod.name + ' · ' + b.nbb + ' interakse', b.roofRod.u, 'N = ' + fmt(b.Rg, 0) + ' kN në skaj');
@@ -428,10 +461,35 @@
       <li>Fllanxha e sipërme e traut mbahet nga riglat; fllanxha e poshtme dhe ajo e brendshme e kolonës me brinjë stabilizuese (fly-brace) çdo ${f2(ctx.flyRaf)} m në tra dhe ${f2(ctx.flyCol)} m në kolonë.</li>
       <li>Portalet fundore dimensionohen si ato të brendshme. Kolonat e fasadës ballore për erë me +1,1·qp. Riglat në zonat e skajeve të çatisë kontrollohen me cpe mesatar G/H.</li>
       <li>Mezanina është strukturë e pavarur, e mbështetur në themelet e veta, me kontraventime kryq për sizmikën. Soleta mban fllanxhën e sipërme të trarëve.</li>
+      ${r.step ? '<li>Korniza me dy nivele: kolona e kalimit vazhdon deri te çatia e lartë, trau i pjesës së ulët lidhet i ngurtë në të. Bora e grumbulluar pranë kalimit sipas EN 1991-1-3 §5.3.6 (rasti me grumbullim).</li>' : ''}
+      ${r.crane ? '<li>Vinçi: ngarkesat sipas EN 1991-3 të thjeshtuara (φ1 = 1,1, φ2 = 1,15, forca tërthore 10% e ngarkesës + trolejit për shinë), γ = 1,35, ψ0 = 1,0. Trau i vinçit i thjeshtë mbi interaksin, ulja L/600, zhvendosja në shinë h/400. Pa kontroll lodhjeje; konfirmo të dhënat e rrotave me prodhuesin e vinçit.</li>' : ''}
       <li>Rezultati është paradimensionim për ofertë. Projekti i zbatimit (lidhjet, pllakat e bazës, themelet) bëhet veçmas.</li>
     </ul></section>`;
     h += '</div>';
     $('#report').innerHTML = h;
+  }
+
+  function memRow(name, sec, m) { m = m || { u: 0 }; return urow(name, sec.name + ' · ' + inp.grade, m.u, m.gov, esc(m.combo || '') + ` · N ${fmt(m.N, 0)} kN, M ${fmt(Math.abs(m.M || 0), 0)} kNm`); }
+  function frameCardStep(r) {
+    const fr = r.frame, M = fr.members, g = r.geo, mm = v => fmt(v * 1000, 0);
+    let h = `<section class="card"><h3>Korniza me dy nivele ${pill(fr.ok)}</h3>`;
+    h += memRow('Kolona · pjesa e lartë', fr.col, M.hc) + memRow('Trau · pjesa e lartë', fr.raf, M.hr);
+    h += memRow('Kolona · pjesa e ulët', fr.col2, M.lc) + memRow('Trau · pjesa e ulët', fr.raf2, M.lr);
+    h += urow('Ulja · pjesa e lartë', mm(fr.sls.hi.dv) + ' / ' + mm(fr.sls.hi.lim) + ' mm', fr.sls.hi.u, 'G + S (L/' + inp.limV + ')');
+    h += urow('Ulja · pjesa e ulët', mm(fr.sls.lo.dv) + ' / ' + mm(fr.sls.lo.lim) + ' mm', fr.sls.lo.u, 'G + S me borën e grumbulluar');
+    h += urow('Zhvendosja horiz. · e lartë', mm(fr.dh) + ' / ' + mm(fr.dhLim) + ' mm', fr.uDhHi, 'Era, në strehë (H/' + inp.limH + ')');
+    h += urow('Zhvendosja horiz. · e ulët', mm(fr.dh2) + ' / ' + mm(fr.dhLim2) + ' mm', fr.uDhLo, 'Era, në strehë (H2/' + inp.limH + ')');
+    if (r.crane) h += urow('Zhvendosja në shinë', mm(fr.dCr) + ' / ' + mm(fr.dCrLim) + ' mm', fr.uCr, 'Vinçi: forca tërthore + vertikale (h/400)');
+    h += `<dl class="kv" style="margin-top:10px"><dt>Portale × interaksi</dt><dd>${r.nFrames} × ${f2(r.bay)} m</dd><dt>Drita · e lartë / e ulët</dt><dd>${f2(g.W1)} / ${f2(g.W2)} m${g.nA === 2 ? ' (dy anët)' : ''}</dd><dt>Diferenca te kalimi</dt><dd>${f2(g.hStep)} m</dd><dt>αcr minimal (Horne)</dt><dd>${fmt(fr.alphaMin, 1)}${fr.alphaMin < 10 ? ' · efektet P-Δ të amplifikuara' : ''}</dd><dt>Analiza të provuara</dt><dd>${r.evals}</dd></dl></section>`;
+    return h;
+  }
+  function craneCard(r) {
+    const c = r.crane; if (!c) return '';
+    let h = `<section class="card"><h3>Vinçi urë ${fmt(c.cap, 1)} t ${pill(c.beam.u <= 1 && c.cons.u <= 1)}</h3>`;
+    h += urow('Trau i vinçit', c.beam.sec.name + ' · L ' + f2(r.bay) + ' m', c.beam.u, c.beam.gov, 'M ' + fmt(c.beam.My, 0) + ' kNm · ulja ' + fmt(c.beam.dz * 1000, 1) + ' mm');
+    h += urow('Konsola', c.cons.sec.name + ' · krahu ' + f2(c.cons.ek) + ' m', c.cons.u, c.cons.gov, 'R = ' + fmt(c.cons.Rd, 0) + ' kN');
+    h += `<dl class="kv" style="margin-top:10px"><dt>Drita e vinçit</dt><dd>${f2(c.Lc)} m · shina ${f2(c.ecr)} m nga aksi i kolonës</dd><dt>Rrota maks. / min.</dt><dd>${f1(c.Pk)} / ${f1(c.RminK / 2)} kN (φ = ${fmt(c.phi, 2)})</dd><dt>Forca tërthore</dt><dd>${f1(c.Ht)} kN për rrotë</dd><dt>Koka e shinës · konsola</dt><dd>+${f2(c.railTop)} · +${f2(c.yCons)} m</dd><dt>Shina</dt><dd>${esc(c.C.rail)}</dd><dt>Pesha</dt><dd class="int">${fmt(c.kg, 0)} kg (trarë ${fmt(c.parts.beam, 0)}, shina ${fmt(c.parts.rail, 0)}, konsola ${fmt(c.parts.cons, 0)})</dd></dl></section>`;
+    return h;
   }
 
   /* ---------------- kostot e brendshme ---------------- */
@@ -451,7 +509,7 @@
         <div class="f"><label for="cTarget">Çmimi i synuar për m²</label><div class="inp"><input type="number" id="cTarget" step="1" min="1" placeholder="${fmt(c.perM2, 0)}"><span class="u">€/m²</span></div><small class="hint" id="cTargetHint"></small></div>
         <div class="f w2 row" style="flex-direction:row"><button class="btn sm" id="cApply" type="button">Përdor çmimin e synuar</button><button class="btn sm" id="cReset" type="button">Kthe fitimin standard</button></div>
       </div></section>
-      <section class="card"><h3>Pesha sipas elementeve</h3><dl class="kv">${[['portal', 'Portalet'], ['purlin', 'Riglat e çatisë'], ['rail', 'Riglat e fasadës'], ['post', 'Kolonat ballore'], ['brace', 'Kontraventimet'], ['doors', 'Kornizat e dyerve'], ['mezz', 'Mezanina'], ['stairs', 'Shkallët'], ['conn', 'Lidhje dhe pllaka']].filter(([k]) => q.steel[k] > 0).map(([k, n]) => `<dt>${n}</dt><dd>${fmt(q.steel[k], 0)} kg</dd>`).join('')}</dl></section></div>`;
+      <section class="card"><h3>Pesha sipas elementeve</h3><dl class="kv">${[['portal', 'Portalet'], ['purlin', 'Riglat e çatisë'], ['rail', 'Riglat e fasadës'], ['post', 'Kolonat ballore'], ['brace', 'Kontraventimet'], ['doors', 'Kornizat e dyerve'], ['mezz', 'Mezanina'], ['stairs', 'Shkallët'], ['crane', 'Vinçi: trarë, shina, konsola'], ['conn', 'Lidhje dhe pllaka']].filter(([k]) => q.steel[k] > 0).map(([k, n]) => `<dt>${n}</dt><dd>${fmt(q.steel[k], 0)} kg</dd>`).join('')}</dl></section></div>`;
     h += `<section class="card" style="margin-top:12px"><h3>Preventivi i detajuar</h3><div class="tblw"><table class="t"><thead><tr><th>Zëri</th><th class="r">Sasia</th><th>Njësia</th><th class="r">Çmimi</th><th class="r">Vlera</th></tr></thead><tbody>`;
     let g = null;
     c.items.forEach(i => {
@@ -487,14 +545,23 @@
     const dv = new Date(d0.getTime() + vd * 864e5);
     const hr = r.cl.hr;
     const roofTxt = inp.roof === 'duo' ? 'me dy ujëra' : 'me një ujë';
-    const title = `Kapanon metalik ${f1(inp.L)} × ${f1(inp.W)} m`;
-    const subtitle = `Sipërfaqja ${fmt(q.area.ground, 0)} m²${q.area.mezz ? ' + mezaninë ' + fmt(q.area.mezz, 0) + ' m²' : ''} · lartësia në strehë ${f2(inp.H)} m`;
+    const st = r.step ? r.geo : null, cr = r.crane, crP = cranePriced();
+    const title = st ? `Kapanon metalik me dy nivele ${f1(inp.L)} × ${f1(st.W)} m` : `Kapanon metalik ${f1(inp.L)} × ${f1(inp.W)} m`;
+    const subtitle = st ? `Sipërfaqja ${fmt(q.area.ground, 0)} m² · pjesa e lartë ${f2(st.H)}–${f2(st.hMax)} m, e ulët ${f2(st.H2)}–${f2(st.steps[0].y0)} m${cr ? ' · vinç urë ' + fmt(cr.cap, 1) + ' t' : ''}` : `Sipërfaqja ${fmt(q.area.ground, 0)} m²${q.area.mezz ? ' + mezaninë ' + fmt(q.area.mezz, 0) + ' m²' : ''} · lartësia në strehë ${f2(inp.H)} m`;
     const sp = inp.showProfiles;
     const desc = [];
+    if (st) {
+      desc.push(['Dimensionet', `${f2(inp.L)} × ${f2(st.W)} m, sipërfaqja përdhese ${fmt(q.area.ground, 0)} m². Pjesa e lartë ${f2(st.W1)} m e gjerë, me lartësi në strehë ${f2(st.H)} m dhe ${f2(st.hMax)} m në pikën më të lartë; ${st.nA === 2 ? 'dy pjesë të ulëta anash, secila' : 'pjesa e ulët ngjitur,'} ${f2(st.W2)} m e gjerë, me lartësi ${f2(st.H2)} m në murin e jashtëm dhe ${f2(st.steps[0].y0)} m te kalimi.`]);
+      desc.push(['Çatia', `Pjesa e lartë me çati ${inp.roofHi === 'duo' ? 'me dy ujëra' : 'me një ujë që bie larg pjesës së ulët'}; ${st.nA === 2 ? 'pjesët e ulëta' : 'pjesa e ulët'} me çati me një ujë drejt anës së jashtme. Pjerrësia ${fmt(inp.slopePct, 1)}% (${f1(deg())}°). Muri mbi çatinë e ulët mbyllet me të njëjtën fasadë.`]);
+      desc.push(['Struktura kryesore', `${r.nFrames} portale çeliku me dy nivele, me interaks ${f2(r.bay)} m` + (sp ? `: pjesa e lartë me kolona ${fr.col.name} dhe trarë ${fr.raf.name}; pjesa e ulët me kolona ${fr.col2.name} dhe trarë ${fr.raf2.name}` : ' me profile të petëzuara IPE/HEA') + (inp.haunch ? ', me përforcim (haunch) në nyje' : '') + `. Çeliku ${inp.grade}, bazamenti ${inp.base === 'fixed' ? 'i ngurtë' : 'me nyje'}.`]);
+      desc.push(['Riglat', sp ? `Rigla çatie ${r.purlin.sec.name} në pjesën e lartë dhe ${r.purlin2.sec.name} në pjesën e ulët (për borën e grumbulluar pranë kalimit); rigla fasade ${r.rail.sec.name} çdo ${f2(r.rail.sp)} m` + (r.post ? `; kolona të fasadës ballore ${r.post.sec.name}.` : '.') : 'Rigla çatie dhe fasade nga tuba çeliku sipas llogaritjes, edhe për borën e grumbulluar pranë kalimit.']);
+      if (cr) desc.push(['Vinçi urë', `Struktura mban vinç urë ${fmt(cr.cap, 1)} t me drita ${f2(cr.Lc)} m: trarë vinçi ${sp ? cr.beam.sec.name : 'nga profile HEA'} mbi konsola të salduara në kolona, shina ${cr.C.rail} me ndalesa në skaje, koka e shinës në +${f2(cr.railTop)} m.` + (crP ? ' Përfshihet edhe vinçi (ura, troleji, instalimi elektrik), me montim dhe testim.' : ' Vetë vinçi (ura, troleji, instalimi elektrik) ofertohet veçmas.')]);
+    } else {
     desc.push(['Dimensionet', `${f2(inp.L)} × ${f2(inp.W)} m, sipërfaqja përdhese ${fmt(q.area.ground, 0)} m². Lartësia në strehë ${f2(inp.H)} m, në kulm ${f2(hr)} m.`]);
     desc.push(['Çatia', `Çati ${roofTxt}, pjerrësia ${fmt(inp.slopePct, 1)}% (${f1(deg())}°)` + (inp.nSpans > 1 ? `, ${inp.nSpans} hapësira me drita ${f2(r.B)} m dhe kolona të ndërmjetme.` : `, një hapësirë pa kolona të ndërmjetme (drita ${f2(r.B)} m).`)]);
     desc.push(['Struktura kryesore', `${r.nFrames} portale çeliku me interaks ${f2(r.bay)} m` + (sp ? `: kolona ${fr.col.name}, trarë çatie ${fr.raf.name}` : ' me profile të petëzuara IPE/HEA') + (inp.haunch ? ', me përforcim (haunch) në nyjet e strehës' : '') + `. Çeliku ${inp.grade}, bazamenti ${inp.base === 'fixed' ? 'i ngurtë' : 'me nyje'}.`]);
     desc.push(['Riglat', sp ? `Rigla çatie ${r.purlin.sec.name} çdo ${f2(r.purlin.sp)} m; rigla fasade ${r.rail.sec.name} çdo ${f2(r.rail.sp)} m` + (r.post ? `; kolona të fasadës ballore ${r.post.sec.name}.` : '.') : 'Rigla çatie dhe fasade nga tuba çeliku sipas llogaritjes.']);
+    }
     desc.push(['Kontraventimet', `Lidhje kryq në çati dhe në muret anësore në ${r.brace.nbb} interakse` + (sp ? ` (shufra ${r.brace.roofRod.name} / ${r.brace.wallRod.name}), shufra strehe ${r.brace.strut.sec.name}.` : '.')]);
     desc.push(['Mbulesa e çatisë', inp.roofType === 'panel' ? `Panel sandwich ${inp.roofT} mm me bërthamë ${inp.roofCore === 'MW' ? 'lesh guri' : 'poliuretani (PIR/PU)'}` + (inp.skyPct ? `, me shirita drite polikarbonat ${fmt(inp.skyPct, 0)}% e sipërfaqes` : '') + '.' : 'Llamarinë grekë e parangjyrosur.' + (inp.skyPct ? ` Shirita drite polikarbonat ${fmt(inp.skyPct, 0)}%.` : '')]);
     desc.push(['Fasadat', (inp.wallType === 'panel' ? `Panel sandwich ${inp.wallT} mm me bërthamë ${inp.wallCore === 'MW' ? 'lesh guri' : 'PIR/PU'}` : 'Llamarinë grekë e parangjyrosur') + (inp.sockel > 0 ? ` mbi mur betoni ${f2(inp.sockel)} m (muri nuk përfshihet).` : '.')]);
@@ -505,15 +572,15 @@
     if (op.length) desc.push(['Dyer dhe hapje', op.join('; ') + '.']);
     desc.push(['Ulluqe dhe llamarina', `Ulluqe ${fmt(q.len.gutter, 0)} m, ${q.count.down} gypa shkarkimi, llamarina mbuluese në kulm, qoshe dhe buzë.`]);
     desc.push(['Mbrojtja', inp.coat === 'zink' ? 'Zinkim në të nxehtë i strukturës metalike.' : 'Pastrim mekanik, shtresë antikorrozive dhe bojë përfundimtare.']);
-    desc.push(['Ngarkesat', `Bora sk = ${f2(inp.sk)} kN/m², era vb = ${fmt(inp.vb, 1)} m/s (terreni ${inp.terrain}), sizmika ag = ${f2(inp.ag)} g` + (inp.pv ? ', panele fotovoltaike në çati' : '') + (r.mezz ? `, mezanina ${fmt(r.mezz.Q, 1)} kN/m²` : '') + '. Sipas EN 1990, EN 1991, EN 1993 dhe EN 1998.']);
-    const order = ['Struktura metalike', 'Mbulesa e çatisë', 'Fasadat', 'Ulluqe dhe llamarina', 'Dyer dhe dritare', 'Ndarjet e brendshme', 'Mezanina', 'Shkallët', 'Transporti', 'Projektimi'];
+    desc.push(['Ngarkesat', `Bora sk = ${f2(inp.sk)} kN/m²${st ? ' (me grumbullimin pranë kalimit)' : ''}, era vb = ${fmt(inp.vb, 1)} m/s (terreni ${inp.terrain}), sizmika ag = ${f2(inp.ag)} g` + (inp.pv ? ', panele fotovoltaike në çati' : '') + (r.mezz ? `, mezanina ${fmt(r.mezz.Q, 1)} kN/m²` : '') + '. Sipas EN 1990, EN 1991, EN 1993 dhe EN 1998.']);
+    const order = ['Struktura metalike', 'Vinçi urë', 'Mbulesa e çatisë', 'Fasadat', 'Ulluqe dhe llamarina', 'Dyer dhe dritare', 'Ndarjet e brendshme', 'Mezanina', 'Shkallët', 'Transporti', 'Projektimi'];
     const groups = Object.keys(c.groups).sort((a, b) => order.indexOf(a) - order.indexOf(b));
     const mm = v => cur() === 'ALL' ? fmt(v * settings.prices.eurAll, 0) : fmt(v, 0);
     const priceRows = groups.map(g => [g === 'Transporti' ? 'Transporti dhe pajisjet ngritëse' : g === 'Projektimi' ? 'Projekti i zbatimit dhe vizatimet' : g, mm(c.groups[g])]);
     const vat = settings.prices.vat || 20;
     const totals = inp.showVat ? [['Totali pa TVSH', mm(c.price), false], ['TVSH ' + fmt(vat, 0) + '%', mm(c.price * vat / 100), false], ['Totali me TVSH', mm(c.price * (1 + vat / 100)), true]] : [['Totali (pa TVSH)', mm(c.price), true]];
     const curLabel = cur() === 'ALL' ? 'Lekë' : '€';
-    const figs = [['Sipërfaqja', fmt(q.area.ground, 0) + (q.area.mezz ? ' + ' + fmt(q.area.mezz, 0) : '') + ' m²'], ['Lartësia', f1(inp.H) + ' / ' + f1(hr) + ' m'], ['Çmimi për m²', money(c.perM2, cur() === 'EUR' ? 1 : 0)], ['Çmimi pa TVSH', money(c.price)]];
+    const figs = [['Sipërfaqja', fmt(q.area.ground, 0) + (q.area.mezz ? ' + ' + fmt(q.area.mezz, 0) : '') + ' m²'], ['Lartësia', st ? f1(st.H2) + ' / ' + f1(st.hMax) + ' m' : f1(inp.H) + ' / ' + f1(hr) + ' m'], ['Çmimi për m²', money(c.perM2, cur() === 'EUR' ? 1 : 0)], ['Çmimi pa TVSH', money(c.price)]];
     const incl = [];
     incl.push('projekti i zbatimit dhe vizatimet e punëtorisë');
     incl.push('prodhimi, ' + (inp.coat === 'zink' ? 'zinkimi' : 'lyerja') + ', transporti dhe montimi i strukturës metalike');
@@ -521,8 +588,10 @@
     if (q.count.doorInd || q.count.pDoor || q.count.win) incl.push('dyert dhe dritaret e përshkruara');
     if (r.mezz) incl.push('mezanina me soletën' + (inp.mDeck === 'komp' ? ' (përfshirë betonin)' : ''));
     if (r.stairs) incl.push('shkallët me parmak');
+    if (cr) incl.push('trarët e vinçit, shinat, konsolat dhe ndalesat' + (crP ? ', si dhe vinçi urë ' + fmt(cr.cap, 1) + ' t me montim' : ''));
     incl.push('bulonat e ankorimit me dado dhe pllakat e bazës');
     const excl = (inp.excl != null ? inp.excl : settings.offer.excl || '').split('\n').map(s => s.trim()).filter(Boolean);
+    if (cr && !crP) excl.push('Vinçi urë (ofertohet veçmas sipas modelit të zgjedhur)');
     return {
       company: settings.company, projectName: inp.name, title, subtitle, desc, priceRows, totals, figs, curLabel,
       offer: { no: inp.offerNo || '—', dateStr: dstr(d0), validStr: dstr(dv), validDays: vd, client: inp.client, site: inp.site, lead: inp.leadTime || autoLead(), pay: inp.pay != null ? inp.pay : settings.offer.pay, incl: (s0 => s0.charAt(0).toUpperCase() + s0.slice(1))(incl.join('; ')) + '.', excl: excl.join('; ') + (excl.length ? '.' : '') },
@@ -556,8 +625,15 @@
     L.push(`*${o.title}* · ${o.company.name || 'Oni-El'}`);
     if (o.offer.client) L.push('Për: ' + o.offer.client);
     L.push(o.subtitle);
+    if (r.step) {
+      const g = r.geo;
+      L.push(`Pjesa e lartë ${f1(g.W1)} m (H ${f2(g.H)}–${f2(g.hMax)} m) · pjesa e ulët ${g.nA === 2 ? '2 × ' : ''}${f1(g.W2)} m (H ${f2(g.H2)}–${f2(g.steps[0].y0)} m) · pjerrësia ${fmt(inp.slopePct, 0)}%`);
+      if (inp.showProfiles) L.push(`Struktura: ${r.nFrames} portale, e lartë ${fr.col.name}/${fr.raf.name}, e ulët ${fr.col2.name}/${fr.raf2.name}, çelik ${inp.grade}`);
+      if (r.crane) L.push(`Vinç urë ${fmt(r.crane.cap, 1)} t · shina +${f2(r.crane.railTop)} m · trarë ${r.crane.beam.sec.name}` + (cranePriced() ? ' · vinçi përfshihet' : ' · vinçi ofertohet veçmas'));
+    } else {
     L.push(`Çatia ${inp.roof === 'duo' ? 'me dy ujëra' : 'me një ujë'} ${fmt(inp.slopePct, 0)}% · kulmi ${f2(r.cl.hr)} m`);
     if (inp.showProfiles) L.push(`Struktura: ${r.nFrames} portale, kolona ${fr.col.name}, trarë ${fr.raf.name}, çelik ${inp.grade}`);
+    }
     L.push(`Mbulesa: ${inp.roofType === 'panel' ? 'panel sandwich ' + inp.roofT + ' mm' : 'llamarinë grekë'} (çati) · ${inp.wallType === 'panel' ? 'panel ' + inp.wallT + ' mm' : 'llamarinë'} (fasadë)`);
     if (r.mezz) L.push(`Mezaninë ${fmt(r.mezz.area, 0)} m² në +${f2(r.mezz.Hm)} m`);
     L.push(`*Çmimi: ${money(cost.price)} pa TVSH* (${money(cost.perM2, cur() === 'EUR' ? 1 : 0)}/m²)`);
@@ -598,11 +674,29 @@
     const r = res, q = r.qty, fr = r.frame, nF = r.nFrames, el = fr.fr.elems;
     const rows = [], k0 = v => fmt(v, 0), m1 = v => fmt(v, 1);
     const add = (name, sec, n, len, kg) => { if (kg > 0.5) rows.push({ c: [rows.length + 1, name, sec, n == null ? '—' : k0(n), len == null ? '—' : m1(len), k0(kg)] }); };
+    if (r.step) {
+      const g = r.geo, grp = mk => el.filter(e => e.mk === mk), len = l => l.reduce((a, e) => a + e.L, 0), kg = l => l.reduce((a, e) => a + e.L * e.sec.kg * (e.g === 'raf' && e.haunch ? 1.6 : 1), 0);
+      const nC = mk => g.cols.filter(c => c.grp === mk).length, nR = part => g.segs.filter(sg => sg.part === part).length;
+      add('Kolona · pjesa e lartë', fr.col.name + ' · ' + inp.grade, nF * nC('hc'), len(grp('hc')) * nF, kg(grp('hc')) * nF);
+      add('Trarë çatie · pjesa e lartë' + (inp.haunch ? ' (me haunch)' : ''), fr.raf.name + ' · ' + inp.grade, nF * nR('hi'), len(grp('hr')) * nF, kg(grp('hr')) * nF);
+      add('Kolona · pjesa e ulët', fr.col2.name + ' · ' + inp.grade, nF * nC('lc'), len(grp('lc')) * nF, kg(grp('lc')) * nF);
+      add('Trarë çatie · pjesa e ulët' + (inp.haunch ? ' (me haunch)' : ''), fr.raf2.name + ' · ' + inp.grade, nF * nR('lo'), len(grp('lr')) * nF, kg(grp('lr')) * nF);
+      add('Rigla çatie · pjesa e lartë', r.purlin.sec.name + ' @' + f2(r.purlin.sp) + ' m', r.purlin.lines, r.purlin.lines * inp.L, r.purlin.lines * inp.L * r.purlin.sec.kg * 1.03);
+      add('Rigla çatie · pjesa e ulët', r.purlin2.sec.name + ' @' + f2(r.purlin2.sp) + ' m', r.purlin2.lines, r.purlin2.lines * inp.L, r.purlin2.lines * inp.L * r.purlin2.sec.kg * 1.03);
+      if (r.crane) {
+        const c = r.crane;
+        add('Trarë vinçi', c.beam.sec.name + ' · ' + inp.grade, 2 * r.nBays, 2 * inp.L, c.parts.beam);
+        add('Shina e vinçit', c.C.rail, 2, 2 * inp.L, c.parts.rail);
+        add('Konsola vinçi (me brinjë)', c.cons.sec.name, 2 * nF, 2 * nF * c.cons.len, c.parts.cons);
+        add('Ndalesa në skaj të shinës', 'profil + gomë', 4, null, c.parts.stops);
+      }
+    } else {
     const cL = el.filter(e => e.g === 'col').reduce((a, e) => a + e.L, 0), rL = el.filter(e => e.g === 'raf').reduce((a, e) => a + e.L, 0);
     const nRaf = (fr.fr.xs.length - 1) * (inp.roof === 'duo' ? 2 : 1);
     add('Kolona portali', fr.col.name + ' · ' + inp.grade, nF * fr.fr.xs.length, cL * nF, el.filter(e => e.g === 'col').reduce((a, e) => a + e.L * e.sec.kg, 0) * nF);
     add('Trarë çatie' + (inp.haunch ? ' (me haunch)' : ''), fr.raf.name + ' · ' + inp.grade, nF * nRaf, rL * nF, el.filter(e => e.g === 'raf').reduce((a, e) => a + e.L * e.sec.kg * (e.haunch ? 1.6 : 1), 0) * nF);
     add('Rigla çatie', r.purlin.sec.name + ' @' + f2(r.purlin.sp) + ' m', r.purlin.lines, r.purlin.lines * inp.L, q.steel.purlin);
+    }
     add('Rigla fasade', r.rail.sec.name + ' @' + f2(r.rail.sp) + ' m', null, q.steel.rail / r.rail.sec.kg / 1.03, q.steel.rail);
     if (r.post) add('Kolona të fasadës ballore', r.post.sec.name, 2 * r.posts.length, 2 * r.posts.reduce((a, p) => a + p.h, 0), q.steel.post);
     const b = r.brace;
@@ -655,11 +749,13 @@
     const r = res, fr = r.frame, cl = r.cl, q = r.qty, b = r.brace, ctx = r.ctx;
     const u2 = v => fmt(v, 2), B = [];
     const mc = fr.members.col || { u: 0 }, mr = fr.members.raf || { u: 0 };
-    const ok = fr.ok && (!r.mezz || (r.mezz.sec1.u <= 1 && r.mezz.sec2.u <= 1 && r.mezz.col.u <= 1)) && r.purlin.u <= 1 && r.rail.u <= 1 && (!r.post || r.post.u <= 1);
+    const ok = okAll(r), g = r.step ? r.geo : null;
     B.push({ h: 'Të dhënat e objektit', kv: [
       ['Rezultati', (ok ? 'Struktura kalon' : 'Struktura NUK kalon') + ' · shfrytëzimi maksimal i portalit ' + u2(fr.util)],
-      ['Dimensionet', f2(inp.L) + ' × ' + f2(inp.W) + ' m · lartësia në strehë ' + f2(inp.H) + ' m · në kulm ' + f2(cl.hr) + ' m'],
-      ['Çatia', (inp.roof === 'duo' ? 'me dy ujëra' : 'me një ujë') + ', ' + fmt(inp.slopePct, 1) + '% (' + f1(deg()) + '°) · ' + inp.nSpans + ' hapësirë/a, drita ' + f2(r.B) + ' m'],
+      g ? ['Dimensionet', f2(inp.L) + ' × ' + f2(g.W) + ' m · pjesa e lartë ' + f2(g.W1) + ' m (strehë ' + f2(g.H) + ', maks. ' + f2(g.hMax) + ' m) · pjesa e ulët ' + (g.nA === 2 ? '2 × ' : '') + f2(g.W2) + ' m (strehë ' + f2(g.H2) + ', te kalimi ' + f2(g.steps[0].y0) + ' m)']
+        : ['Dimensionet', f2(inp.L) + ' × ' + f2(inp.W) + ' m · lartësia në strehë ' + f2(inp.H) + ' m · në kulm ' + f2(cl.hr) + ' m'],
+      g ? ['Çatia', 'e lartë ' + (inp.roofHi === 'duo' ? 'me dy ujëra' : 'me një ujë') + ', e ulët me një ujë · ' + fmt(inp.slopePct, 1) + '% (' + f1(deg()) + '°)' + (r.crane ? ' · vinç urë ' + fmt(r.crane.cap, 1) + ' t, shina +' + f2(r.crane.railTop) + ' m' : '')]
+        : ['Çatia', (inp.roof === 'duo' ? 'me dy ujëra' : 'me një ujë') + ', ' + fmt(inp.slopePct, 1) + '% (' + f1(deg()) + '°) · ' + inp.nSpans + ' hapësirë/a, drita ' + f2(r.B) + ' m'],
       ['Portalet', r.nFrames + ' portale × interaks ' + f2(r.bay) + ' m'],
       ['Çeliku · bazamenti', inp.grade + ' · ' + (inp.base === 'fixed' ? 'i ngurtë' : 'me nyje') + (inp.haunch ? ' · haunch në strehë, L = ' + (fr.fr.Lh ? f2(fr.fr.Lh) + ' m' : '—') : '')],
       ['Mbulesa', (inp.roofType === 'panel' ? 'panel ' + inp.roofT + ' mm' : 'llamarinë') + ' (çati) · ' + (inp.wallType === 'panel' ? 'panel ' + inp.wallT + ' mm' : 'llamarinë') + ' (fasadë)']
@@ -671,7 +767,16 @@
       ['Presioni maksimal qp(z = ' + f1(cl.hr) + ' m)', f2(cl.qp) + ' kN/m²'],
       ['Sizmika ag · truall · q', f2(inp.ag) + ' g · ' + inp.soil + ' (S = ' + f2(cl.soilS) + ') · ' + fmt(inp.q, 1)],
       ['Spektri i projektimit Sd', f2(cl.Sd) + ' g']
-    ].concat(inp.pv ? [['Panele fotovoltaike', '0,15 kN/m²']] : []) });
+    ].concat(inp.pv ? [['Panele fotovoltaike', '0,15 kN/m²']] : []).concat(cl.drift ? [['Bora e grumbulluar te kalimi', 'μ2 = ' + f2(cl.drift.mu2) + ' · ls = ' + f1(cl.drift.ls) + ' m · h = ' + f2(cl.drift.h) + ' m']] : []) });
+    if (g) {
+      const M = fr.members, mm = v => fmt(v * 1000, 0), mr2 = (n, sec, m) => { m = m || { u: 0 }; return [n, sec.name + ' · ' + inp.grade, m.u, (m.gov || '') + (m.combo ? ' · ' + m.combo : '') + ' · N ' + fmt(m.N, 0) + ' kN, M ' + fmt(Math.abs(m.M || 0), 0) + ' kNm']; };
+      const U = [mr2('Kolona · e lartë', fr.col, M.hc), mr2('Trau · i lartë', fr.raf, M.hr), mr2('Kolona · e ulët', fr.col2, M.lc), mr2('Trau · i ulët', fr.raf2, M.lr),
+        ['Ulja · e lartë', mm(fr.sls.hi.dv) + ' / ' + mm(fr.sls.hi.lim) + ' mm', fr.sls.hi.u, 'G + S (L/' + inp.limV + ')'], ['Ulja · e ulët', mm(fr.sls.lo.dv) + ' / ' + mm(fr.sls.lo.lim) + ' mm', fr.sls.lo.u, 'G + S me borën e grumbulluar'],
+        ['Zhvendosja horiz. · e lartë', mm(fr.dh) + ' / ' + mm(fr.dhLim) + ' mm', fr.uDhHi, 'Era (H/' + inp.limH + ')'], ['Zhvendosja horiz. · e ulët', mm(fr.dh2) + ' / ' + mm(fr.dhLim2) + ' mm', fr.uDhLo, 'Era (H2/' + inp.limH + ')']];
+      if (r.crane) U.push(['Zhvendosja në shinë', mm(fr.dCr) + ' / ' + mm(fr.dCrLim) + ' mm', fr.uCr, 'Vinçi (h/400)']);
+      B.push({ h: 'Korniza me dy nivele', util: U, kv: [['αcr minimal (Horne)', fmt(fr.alphaMin, 1)], ['Analiza të provuara', String(r.evals)]] });
+      if (r.crane) { const c = r.crane; B.push({ h: 'Vinçi urë ' + fmt(c.cap, 1) + ' t', util: [['Trau i vinçit', c.beam.sec.name + ' · L ' + f2(r.bay) + ' m', c.beam.u, c.beam.gov], ['Konsola', c.cons.sec.name + ' · krahu ' + f2(c.cons.ek) + ' m', c.cons.u, c.cons.gov + ' · R = ' + fmt(c.cons.Rd, 0) + ' kN']], kv: [['Drita e vinçit', f2(c.Lc) + ' m'], ['Rrota maks. / min.', f1(c.Pk) + ' / ' + f1(c.RminK / 2) + ' kN (φ = ' + fmt(c.phi, 2) + ')'], ['Forca tërthore', f1(c.Ht) + ' kN për rrotë'], ['Koka e shinës', '+' + f2(c.railTop) + ' m · shina ' + c.C.rail]] }); }
+    } else
     B.push({ h: 'Korniza portale', util: [
       ['Kolona', fr.col.name + ' · ' + inp.grade, mc.u, (mc.gov || '') + (mc.combo ? ' · ' + mc.combo : '') + ' · N ' + fmt(mc.N, 0) + ' kN, M ' + fmt(Math.abs(mc.M || 0), 0) + ' kNm'],
       ['Trau i çatisë', fr.raf.name + (inp.haunch ? ' + haunch' : ''), mr.u, (mr.gov || '') + (mr.combo ? ' · ' + mr.combo : '') + ' · M ' + fmt(Math.abs(mr.M || 0), 0) + ' kNm'],
@@ -679,9 +784,10 @@
       ['Zhvendosja horizontale', fmt(fr.dh * 1000, 0) + ' / ' + fmt(fr.dhLim * 1000, 0) + ' mm', fr.uDh, 'Era karakteristike, në strehë (H/' + inp.limH + ')']
     ], kv: [['αcr minimal (Horne)', fmt(fr.alphaMin, 1) + (fr.alphaMin < 10 ? ' · efektet P-Δ të amplifikuara' : '')], ['Profile të provuara', String(r.evals)]] });
     const sec = [
-      ['Rigla çatie', r.purlin.sec.name + ' · @' + f2(r.purlin.sp) + ' m', r.purlin.u, (r.purlin.gov || '') + ' · ' + (r.purlin.cont ? 'e vazhduar' : 'e thjeshtë')],
+      ['Rigla çatie' + (r.purlin2 ? ' · e lartë' : ''), r.purlin.sec.name + ' · @' + f2(r.purlin.sp) + ' m', r.purlin.u, (r.purlin.gov || '') + ' · ' + (r.purlin.cont ? 'e vazhduar' : 'e thjeshtë')],
       ['Rigla fasade', r.rail.sec.name + ' · @' + f2(r.rail.sp) + ' m', r.rail.u, r.rail.gov]
     ];
+    if (r.purlin2) sec.splice(1, 0, ['Rigla çatie · e ulët', r.purlin2.sec.name + ' · @' + f2(r.purlin2.sp) + ' m', r.purlin2.u, (r.purlin2.gov || '') + ' · s = ' + f2(r.purlin2.sRoof) + ' kN/m²']);
     if (r.post) sec.push(['Kolona ballore', r.post.sec.name + ' · h ' + f2(r.post.hMax) + ' m', r.post.u, r.post.gov]);
     sec.push(['Kontraventime çatie', b.roofRod.name + ' · ' + b.nbb + ' interakse', b.roofRod.u, 'N = ' + fmt(b.Rg, 0) + ' kN në skaj']);
     sec.push(['Kontraventime muri', b.wallRod.name + (b.tiers > 1 ? ' · ' + b.tiers + ' kate' : ''), b.wallRod.u, 'F = ' + fmt(b.Fbay, 0) + ' kN për interaks (' + (b.Fseis > b.FwindLong ? 'sizmika' : 'era') + ')']);
@@ -705,7 +811,7 @@
     r.reactions.forEach(x => CASES.forEach(([k, n], i) => rows.push([i ? '' : 'ABCDEFG'[x.col], n, fmt(x.per[k].V, 1), fmt(x.per[k].H, 1), fmt(x.per[k].M, 1)])));
     B.push({ h: 'Reaksionet në bazë · portal i brendshëm', table: { head: ['Kolona', 'Rasti i ngarkimit', 'V (kN)', 'H (kN)', 'M (kNm)'], widths: [22, 62, 32, 32, 32], right: [false, false, true, true, true], rows, note: 'Vlera karakteristike. V pozitiv = shtypje në themel; H në drejtim të x.' + (inp.base === 'pinned' ? ' Bazament me nyje: M = 0.' : '') } });
     B.push({ table: { head: ['Kolona', 'GKQ: N max (kN)', 'GKQ: N min (kN)', 'GKQ: |H| max (kN)', 'GKQ: |M| max (kNm)'], widths: [22, 39.5, 39.5, 39.5, 39.5], right: [false, true, true, true, true], rows: r.reactions.map(x => ['ABCDEFG'[x.col], fmt(x.env.Nc, 1), fmt(x.env.Nt, 1), fmt(x.env.H, 1), fmt(x.env.M, 1)]), note: 'Mbështjella e kombinimeve në gjendjen kufitare të qëndrueshmërisë, për projektin e themeleve.' } });
-    const W = [['portal', 'Portalet'], ['purlin', 'Riglat e çatisë'], ['rail', 'Riglat e fasadës'], ['post', 'Kolonat ballore'], ['brace', 'Kontraventimet'], ['doors', 'Kornizat e dyerve'], ['mezz', 'Mezanina'], ['stairs', 'Shkallët'], ['conn', 'Lidhje dhe pllaka']].filter(([k]) => q.steel[k] > 0).map(([k, n]) => [n, fmt(q.steel[k], 0) + ' kg']);
+    const W = [['portal', 'Portalet'], ['purlin', 'Riglat e çatisë'], ['rail', 'Riglat e fasadës'], ['post', 'Kolonat ballore'], ['brace', 'Kontraventimet'], ['doors', 'Kornizat e dyerve'], ['mezz', 'Mezanina'], ['stairs', 'Shkallët'], ['crane', 'Vinçi: trarë, shina, konsola'], ['conn', 'Lidhje dhe pllaka']].filter(([k]) => q.steel[k] > 0).map(([k, n]) => [n, fmt(q.steel[k], 0) + ' kg']);
     W.push(['Totali i çelikut', fmt(q.steelTotal, 0) + ' kg · ' + fmt(q.steelTotal / q.area.ground, 1) + ' kg/m²']);
     B.push({ h: 'Sasitë e çelikut', kv: W });
     B.push({ h: 'Supozimet e modelit', list: [
@@ -755,7 +861,7 @@
       rows.push(['Fitimi (' + fmt(P.margin, 1) + '%' + (P.round ? ', rrumbullakuar me ' + fmt(P.round, 0) + ' €' : '') + ')', '', '', '', e0(c.profit)]);
       rows.push({ fin: true, c: ['Çmimi i ofertës pa TVSH · ' + fmt(c.perM2, 1) + ' €/m²', '', '', '', e0(c.price)] });
       B.push({ h: 'Preventivi i detajuar', table: { head: ['Zëri', 'Sasia', 'Njësia', 'Çmimi njësi', 'Vlera'], widths: [86, 22, 18, 26, 28], right: [false, true, false, true, true], rows } });
-      const W = [['portal', 'Portalet'], ['purlin', 'Riglat e çatisë'], ['rail', 'Riglat e fasadës'], ['post', 'Kolonat ballore'], ['brace', 'Kontraventimet'], ['doors', 'Kornizat e dyerve'], ['mezz', 'Mezanina'], ['stairs', 'Shkallët'], ['conn', 'Lidhje dhe pllaka']].filter(([k]) => q.steel[k] > 0).map(([k, n]) => [n, fmt(q.steel[k], 0) + ' kg']);
+      const W = [['portal', 'Portalet'], ['purlin', 'Riglat e çatisë'], ['rail', 'Riglat e fasadës'], ['post', 'Kolonat ballore'], ['brace', 'Kontraventimet'], ['doors', 'Kornizat e dyerve'], ['mezz', 'Mezanina'], ['stairs', 'Shkallët'], ['crane', 'Vinçi: trarë, shina, konsola'], ['conn', 'Lidhje dhe pllaka']].filter(([k]) => q.steel[k] > 0).map(([k, n]) => [n, fmt(q.steel[k], 0) + ' kg']);
       W.push(['Totali', fmt(q.steelTotal, 0) + ' kg']);
       B.push({ h: 'Pesha sipas elementeve', kv: W });
       B.push({ list: ['Dokument i brendshëm: përmban kostot, çmimet njësi dhe fitimin. Nuk i dërgohet klientit; klienti merr vetëm ofertën.'] });
@@ -789,6 +895,7 @@
     ['Llamarina', '€/m', [['gutter', 'Ulluqe'], ['down', 'Gypa shkarkimi'], ['flash', 'Llamarina mbuluese']]],
     ['Dyer dhe dritare', '', [['doorSek', 'Derë seksionale €/m²'], ['doorRoll', 'Derë rrotulluese €/m²'], ['motor', 'Motor €/copë'], ['pDoor', 'Derë këmbësore €/copë'], ['win', 'Dritare €/m²']]],
     ['Mezanina dhe shkallët', '', [['deck', 'Llamarinë kolaborante €/m²'], ['concrete', 'Beton C25/30 €/m³'], ['mesh', 'Armaturë €/kg'], ['slabWork', 'Hedhja e betonit €/m²'], ['grating', 'Grilë €/m²'], ['rail', 'Parmak €/m']]],
+    ['Vinçi urë (furnizim, instalim elektrik, montim)', '€/copë · 0 = ofertohet veçmas', [['craneP.c2', '2 t'], ['craneP.c32', '3,2 t'], ['craneP.c5', '5 t'], ['craneP.c10', '10 t']]],
     ['Transporti dhe montimi', '', [['truck', 'Kamion €/udhëtim'], ['truckKg', 'Ngarkesa kg/kamion'], ['crane', 'Gru / platformë €/ditë (0 = në montim)'], ['tPerDay', 'Montim ton/ditë']]],
     ['Marzhet', '', [['designPct', 'Projektimi %'], ['designMin', 'Projektimi minimum €'], ['contPct', 'Rezerva %'], ['margin', 'Fitimi standard %'], ['round', 'Rrumbullakimi €'], ['vat', 'TVSH %'], ['eurAll', 'Kursi 1 € = Lekë']]]
   ];
@@ -926,6 +1033,7 @@
       settings = { prices: Object.assign(clone(E.DEFAULT_PRICES), s.prices), company: Object.assign(clone(DEF_COMPANY), s.company || {}), offer: Object.assign(clone(DEF_OFFER), s.offer || {}) };
       settings.prices.roofPanel = Object.assign(clone(E.DEFAULT_PRICES.roofPanel), (s.prices || {}).roofPanel || {});
       settings.prices.wallPanel = Object.assign(clone(E.DEFAULT_PRICES.wallPanel), (s.prices || {}).wallPanel || {});
+      settings.prices.craneP = Object.assign(clone(E.DEFAULT_PRICES.craneP), (s.prices || {}).craneP || {});
       $('#brandMark').textContent = (settings.company.name || 'Oni-El').toUpperCase();
       compute();
     }

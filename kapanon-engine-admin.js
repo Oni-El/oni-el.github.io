@@ -398,7 +398,7 @@
       [3 * e.i, 3 * e.i + 1, 3 * e.i + 2, 3 * e.j, 3 * e.j + 1, 3 * e.j + 2].forEach((d, r) => { F[d] += g[r]; });
       V -= w[1] * L;
     });
-    (cs.nod || []).forEach(p => { F[3 * p.n] += p.fx || 0; F[3 * p.n + 1] += p.fy || 0; V -= p.fy || 0; });
+    (cs.nod || []).forEach(p => { F[3 * p.n] += p.fx || 0; F[3 * p.n + 1] += p.fy || 0; F[3 * p.n + 2] += p.m || 0; V -= p.fy || 0; });
     const d = solve(fr, F);
     const fe = fr.elems.map((e, k) => {
       const dl = toLoc(e, [d[3 * e.i], d[3 * e.i + 1], d[3 * e.i + 2], d[3 * e.j], d[3 * e.j + 1], d[3 * e.j + 2]]);
@@ -685,6 +685,7 @@
 
   /* ---------------- Projektimi i plotë ---------------- */
   function design(inp) {
+    if (inp.form === 'step') return designStep(inp);
     const t0 = Date.now();
     const out = { inp, warn: [] };
     const nb = Math.max(1, Math.ceil(inp.L / inp.bayMax - 1e-9));
@@ -764,6 +765,7 @@
     best.raf = best.fr.elems.find(e => e.g === 'raf').sec;
     out.frame = best; out.evals = evals;
     out.reactions = reactions(best);
+    out.geo = stdGeo(inp, best.fr);
     // kolonat e fasadës ballore
     const postMax = inp.postSp || 6;
     const posts = [];
@@ -968,7 +970,8 @@
         const free = []; for (let b = 0; b < nb; b++) if (!braced.has(b)) free.push(b);
         const pool = free.length >= N ? free : Array.from({ length: nb }, (_, b) => b);
         cs = list.map((_, i) => (pool[Math.min(pool.length - 1, Math.floor((i + 0.5) * pool.length / N))] + 0.5) * sb);
-      } else cs = list.map((_, i) => Lw * (i + 1) / (N + 1));
+      } else if (N && gable(sd) && out.geo && out.geo.step) cs = gableSpanPlace(out.geo, list);
+      else cs = list.map((_, i) => Lw * (i + 1) / (N + 1));
       list.forEach((d, i) => items.push(Object.assign({ kind: 'door' }, d, { c: cs[i], y0: 0, y1: d.h })));
       const place = (w, y0, y1, n) => {
         const g = 0.4, m = 0.5;
@@ -1015,6 +1018,21 @@
     let nd = 0, nk = 0;
     ['front', 'right', 'back', 'left'].forEach(sd => lay[sd].filter(it => it.kind === 'door').forEach(it => { it.tag = it.type === 'kemb' ? 'K' + (++nk) : 'D' + (++nd); }));
     return { rows: { doors, wins }, lay, warn };
+  }
+  // kapanon me dy nivele: dyert industriale të timpanit vendosen brenda hapësirave, fillimisht te pjesa e lartë
+  function gableSpanPlace(geo, list) {
+    const order = geo.spans.slice().sort((a, b) => (a.part === 'hi' ? 0 : 1) - (b.part === 'hi' ? 0 : 1));
+    const slots = order.map(sp => ({ sp, items: [], free: sp.x1 - sp.x0 - 0.8 }));
+    const fits = (sl, d) => d.h <= Math.min(geo.yTop(sl.sp.x0 + 0.3), geo.yTop(sl.sp.x1 - 0.3)) - 0.3;
+    list.forEach((d, i) => {
+      let k = slots.findIndex(sl => fits(sl, d) && sl.free >= d.w + (sl.items.length ? 0.6 : 0));
+      if (k < 0) k = 0;
+      slots[k].free -= d.w + (slots[k].items.length ? 0.6 : 0);
+      slots[k].items.push(i);
+    });
+    const cs = [];
+    slots.forEach(sl => sl.items.forEach((i, j) => { cs[i] = sl.sp.x0 + (sl.sp.x1 - sl.sp.x0) * (j + 1) / (sl.items.length + 1); }));
+    return cs;
   }
   // përshkrim i shkurtër (oferta, përmbledhja e kërkesës)
   function describeOpenings(inp) {
@@ -1098,6 +1116,644 @@
   }
 
 
+  /* ================= Gjeometria e përbashkët për pamjen 3D dhe vizatimet ================= */
+  // kapanon standard: kolonat, pjerrësitë e çatisë, konturi i timpanit, haunch-et, shufrat e strehës
+  function stdGeo(inp, fr) {
+    const xs = fr.xs, yR = fr.yRoof, n = xs.length - 1, W = inp.W, duo = inp.roof === 'duo';
+    const cols = xs.map((x, k) => ({ x, top: yR(x), kind: k === 0 ? 'L' : k === n ? 'R' : 'I', grp: 'col' }));
+    const segs = [], outline = [[0, yR(0)]], ridges = [], haunch = [];
+    if (duo) {
+      for (let k = 0; k < n; k++) {
+        const x0 = xs[k], x1 = xs[k + 1], xm = (x0 + x1) / 2;
+        segs.push({ x0, y0: yR(x0), x1: xm, y1: yR(xm), grp: 'raf', part: 'hi', dir: 1 }, { x0: xm, y0: yR(xm), x1, y1: yR(x1), grp: 'raf', part: 'hi', dir: -1 });
+        outline.push([xm, yR(xm)], [x1, yR(x1)]); ridges.push({ x: xm, y: yR(xm) });
+      }
+    } else { segs.push({ x0: 0, y0: yR(0), x1: W, y1: yR(W), grp: 'raf', part: 'hi', dir: 1 }); for (let k = 1; k <= n; k++) outline.push([xs[k], yR(xs[k])]); }
+    if (fr.Lh > 0) xs.forEach(x => [-1, 1].forEach(sd => { const xe = x + sd * fr.Lh; if (xe < -1e-6 || xe > W + 1e-6) return; haunch.push({ x, xe, y0: yR(x), y1: yR(xe), grp: 'raf' }); }));
+    const struts = cols.map(c => ({ x: c.x, y: c.top, ridge: false, grp: 'raf' })).concat(ridges.map(r => ({ x: r.x, y: r.y, ridge: true, grp: 'raf' })));
+    return {
+      step: false, W, cols, segs, outline, ridges, haunch, struts, steps: [], yTop: yR, hMax: Math.max(...outline.map(p => p[1])),
+      spans: xs.slice(0, -1).map((x, k) => ({ x0: x, x1: xs[k + 1], part: 'hi' })),
+      walls: { right: { x: 0, h: yR(0), hBase: inp.H, part: 'hi' }, left: { x: W, h: yR(W), hBase: inp.H, part: 'hi' } },
+      braceLines: [{ x: 0, h: yR(0) }, { x: W, h: yR(W) }]
+    };
+  }
+
+  /* ================= Kapanon me dy nivele: pjesa e lartë (me vinç opsional) + aneks i ulët ================= */
+  // Vinç urë me një tra, që lëviz mbi shina (vlera orientuese për paradimensionim):
+  // Gh trolej + mekanizmi kN, gB pesha e urës kN/m, gE karreli fundor kN/copë, aw baza e rrotave m,
+  // emin afrimi minimal i grepit te shina m, railKg shina (lamë) kg/m, clr hapësira minimale mbi shinë m
+  const CRANES = {
+    2: { Q: 2, Gh: 2.5, gB: 1.0, gE: 3.0, aw: 2.0, emin: 0.60, railKg: 9.4, rail: 'lamë 40×30', railH: 0.03, clr: 0.9 },
+    3.2: { Q: 3.2, Gh: 3.2, gB: 1.2, gE: 3.5, aw: 2.2, emin: 0.65, railKg: 9.4, rail: 'lamë 40×30', railH: 0.03, clr: 1.0 },
+    5: { Q: 5, Gh: 5.0, gB: 1.5, gE: 4.0, aw: 2.5, emin: 0.70, railKg: 11.8, rail: 'lamë 50×30', railH: 0.03, clr: 1.1 },
+    10: { Q: 10, Gh: 9.0, gB: 2.6, gE: 6.0, aw: 3.0, emin: 0.80, railKg: 15.7, rail: 'lamë 50×40', railH: 0.04, clr: 1.4 }
+  };
+  // pjesa e lartë: x ∈ [W2, W2 + W1]; aneksi majtas x ∈ [0, W2]; aneksi i dytë (opsional) djathtas
+  // çatia e lartë me një ujë bie larg aneksit (e lartë te shkalla); çatia e aneksit bie nga shkalla jashtë
+  function stepGeo(inp) {
+    const nA = inp.annex === 2 ? 2 : 1, W1 = inp.W1, W2 = inp.W2, t = inp.slope, H = inp.H;
+    const xa = W2, xb = W2 + W1, W = W1 + nA * W2, duo = inp.roof === 'duo', xm = (xa + xb) / 2;
+    const yHi = x => duo ? H + t * Math.min(x - xa, xb - x) : H + t * (xb - x);
+    // pjesa e ulët duhet të mbetet të paktën 0,5 m nën çatinë e lartë te kalimi
+    const H2max = Math.min(yHi(xa), nA === 2 ? yHi(xb) : 1e9) - 0.5 - t * W2;
+    const H2 = Math.max(2, Math.min(inp.H2, H2max)), h2Clamped = inp.H2 > H2max + 1e-6;
+    const yL = x => H2 + t * x, yRr = x => H2 + t * (W - x);
+    const yTop = x => x < xa - 1e-9 ? yL(Math.max(0, x)) : (nA === 2 && x > xb + 1e-9 ? yRr(Math.min(W, x)) : yHi(Math.min(xb, Math.max(xa, x))));
+    const cols = [{ x: 0, top: H2, kind: 'L', grp: 'lc' }, { x: xa, top: yHi(xa), knee: yL(xa), kind: 'S', grp: 'hc', side: -1 }];
+    if (nA === 2) cols.push({ x: xb, top: yHi(xb), knee: yRr(xb), kind: 'S', grp: 'hc', side: 1 }, { x: W, top: H2, kind: 'R', grp: 'lc' });
+    else cols.push({ x: xb, top: yHi(xb), kind: 'R', grp: 'hc' });
+    const segs = [{ x0: 0, y0: H2, x1: xa, y1: yL(xa), grp: 'lr', part: 'lo', hA: true, hB: true, dir: 1, B: W2, stepAt: 1 }];
+    if (duo) segs.push({ x0: xa, y0: yHi(xa), x1: xm, y1: yHi(xm), grp: 'hr', part: 'hi', hA: true, hB: false, dir: 1, B: W1 }, { x0: xm, y0: yHi(xm), x1: xb, y1: yHi(xb), grp: 'hr', part: 'hi', hA: false, hB: true, dir: -1, B: W1 });
+    else segs.push({ x0: xa, y0: yHi(xa), x1: xb, y1: yHi(xb), grp: 'hr', part: 'hi', hA: true, hB: true, dir: 1, B: W1 });
+    if (nA === 2) segs.push({ x0: xb, y0: yRr(xb), x1: W, y1: H2, grp: 'lr', part: 'lo', hA: true, hB: true, dir: -1, B: W2, stepAt: 0 });
+    const Lh = B => inp.haunch ? Math.min(0.12 * B, Math.max(0.08 * B, 1.0)) : 0;
+    const haunch = [];
+    segs.forEach(sg => {
+      sg.Lh = Lh(sg.B);
+      const yAt = x => sg.y0 + (sg.y1 - sg.y0) * (x - sg.x0) / (sg.x1 - sg.x0);
+      if (!sg.Lh) return;
+      if (sg.hA) haunch.push({ x: sg.x0, xe: sg.x0 + sg.Lh, y0: sg.y0, y1: yAt(sg.x0 + sg.Lh), grp: sg.grp });
+      if (sg.hB) haunch.push({ x: sg.x1, xe: sg.x1 - sg.Lh, y0: sg.y1, y1: yAt(sg.x1 - sg.Lh), grp: sg.grp });
+    });
+    const outline = [[0, H2], [xa, yL(xa)], [xa, yHi(xa)]];
+    if (duo) outline.push([xm, yHi(xm)]);
+    outline.push([xb, yHi(xb)]);
+    if (nA === 2) outline.push([xb, yRr(xb)], [W, H2]);
+    const steps = cols.filter(c => c.kind === 'S').map(c => ({ x: c.x, y0: c.knee, y1: c.top, side: c.side }));
+    const ridges = duo ? [{ x: xm, y: yHi(xm) }] : [];
+    const struts = cols.map(c => ({ x: c.x, y: c.top, ridge: false, grp: c.grp === 'lc' ? 'lr' : 'hr' }))
+      .concat(steps.map(st => ({ x: st.x, y: st.y0, ridge: false, grp: 'lr' }))).concat(ridges.map(r => ({ x: r.x, y: r.y, ridge: true, grp: 'hr' })));
+    const spans = [{ x0: 0, x1: xa, y0: H2, y1: yL(xa), ym: yL(xa / 2), part: 'lo' }, { x0: xa, x1: xb, y0: yHi(xa), y1: yHi(xb), ym: yHi(xm), part: 'hi' }];
+    if (nA === 2) spans.push({ x0: xb, x1: W, y0: yRr(xb), y1: H2, ym: yRr((xb + W) / 2), part: 'lo' });
+    const hiOuter = nA === 2 ? null : { x: W, h: yHi(xb) };
+    return {
+      step: true, nA, W, W1, W2, xa, xb, H, H2, h2Clamped, duo, cols, segs, outline, steps, ridges, haunch, struts, spans, yTop, yHi,
+      hMax: Math.max(...outline.map(p => p[1])), hStep: Math.min(...steps.map(s => s.y1 - s.y0)),
+      walls: { right: { x: 0, h: H2, hBase: H2, part: 'lo' }, left: nA === 2 ? { x: W, h: H2, hBase: H2, part: 'lo' } : { x: W, h: hiOuter.h, hBase: H, part: 'hi' } },
+      braceLines: [{ x: 0, h: H2 }].concat(steps.map(st => ({ x: st.x, h: st.y1 }))).concat(nA === 2 ? [{ x: W, h: H2 }] : [hiOuter])
+    };
+  }
+
+  function buildFrameStep(inp, geo, S, crn) {
+    const nodes = [], key = {};
+    const node = (x, y) => {
+      const k = x.toFixed(4) + ',' + y.toFixed(4);
+      if (key[k] !== undefined) return key[k];
+      nodes.push({ x, y }); return (key[k] = nodes.length - 1);
+    };
+    const elems = [], supports = [], colTops = [], colBases = [], cons = [];
+    const pushE = (i, j, o) => elems.push(Object.assign({ i, j }, o));
+    const xc = (geo.xa + geo.xb) / 2;
+    geo.cols.forEach((c, k) => {
+      const rs = [0, c.top];
+      if (c.knee) rs.push(c.knee);
+      const yc = crn && c.grp === 'hc' ? crn.yCons : null;
+      if (yc != null) rs.push(yc);
+      const u = Array.from(new Set(rs.map(v => Math.round(v * 1e4) / 1e4))).sort((a, b) => a - b);
+      const pts = [];
+      for (let q = 0; q < u.length - 1; q++) { pts.push(u[q]); const L = u[q + 1] - u[q]; if (L > 4.5) pts.push(u[q] + L / 2); }
+      pts.push(u[u.length - 1]);
+      const lzAt = y => { for (let q = 0; q < u.length - 1; q++) if (y >= u[q] - 1e-6 && y <= u[q + 1] + 1e-6) return u[q + 1] - u[q]; return c.top; };
+      const yOut = c.kind === 'L' ? 1 : c.kind === 'R' ? -1 : 0;
+      for (let q = 0; q < pts.length - 1; q++) {
+        const ym = (pts[q] + pts[q + 1]) / 2;
+        pushE(node(c.x, pts[q]), node(c.x, pts[q + 1]), { g: 'col', mk: c.grp, mem: 'C' + k, kind: c.kind, yOut, Lsys: c.top, Lz: lzAt(ym), clad: c.kind !== 'S' || ym > c.knee, left: c.x < xc });
+      }
+      const b = node(c.x, 0);
+      supports.push({ n: b, fix: inp.base === 'pinned' ? [1, 1, 0] : [1, 1, 1], col: k });
+      colTops.push(node(c.x, c.top)); colBases.push(b);
+      if (yc != null) cons.push({ n: node(c.x, yc), x: c.x, side: c.x < xc ? 1 : -1 });
+    });
+    geo.segs.forEach((sg, si) => {
+      const Lh = sg.Lh || 0;
+      const yAt = x => sg.y0 + (sg.y1 - sg.y0) * (x - sg.x0) / (sg.x1 - sg.x0);
+      const pts = [sg.x0];
+      if (sg.hA && Lh) pts.push(sg.x0 + Lh);
+      const ia = sg.hA && Lh ? sg.x0 + Lh : sg.x0, ib = sg.hB && Lh ? sg.x1 - Lh : sg.x1;
+      const nd = sg.hA && sg.hB ? 4 : 3;
+      for (let q = 1; q < nd; q++) pts.push(ia + (ib - ia) * q / nd);
+      if (sg.hB && Lh) pts.push(sg.x1 - Lh);
+      pts.push(sg.x1);
+      const Lsys = Math.hypot(sg.x1 - sg.x0, sg.y1 - sg.y0);
+      for (let q = 0; q < pts.length - 1; q++) {
+        const isH = (sg.hA && Lh && q === 0) || (sg.hB && Lh && q === pts.length - 2);
+        pushE(node(pts[q], yAt(pts[q])), node(pts[q + 1], yAt(pts[q + 1])), { g: 'raf', mk: sg.grp, part: sg.part, seg: si, mem: 'R' + si, kind: 'raf', yOut: 1, haunch: !!isH, Lsys });
+      }
+    });
+    const near = (x, y) => { let b = -1, bd = 1e9; nodes.forEach((p, i) => { const d = Math.abs(p.x - x) + Math.abs(p.y - y); if (d < bd) { bd = d; b = i; } }); return b; };
+    const spanChk = geo.spans.map(sp => ({ m: near((sp.x0 + sp.x1) / 2, sp.ym), a: near(sp.x0, sp.y0), b: near(sp.x1, sp.y1), L: sp.x1 - sp.x0, part: sp.part }));
+    elems.forEach(e => {
+      const a = nodes[e.i], b = nodes[e.j];
+      e.L = Math.hypot(b.x - a.x, b.y - a.y); e.c = (b.x - a.x) / e.L; e.s = (b.y - a.y) / e.L;
+      const Sx = S[e.mk];
+      e.sec = Sx;
+      let I = Sx.Iy * 1e-8, A = Sx.A * 1e-4;
+      if (e.haunch) { I *= 2.4; A *= 1.4; }
+      e.EA = EK * A; e.EI = EK * I;
+      e.wSelf = Sx.kg * KG2KN * (e.haunch ? 1.6 : 1);
+    });
+    const hiSeg = geo.segs.find(sg => sg.part === 'hi');
+    return { nodes, elems, supports, colTops, colBases, ridge: [], spanChk, cons, xs: geo.cols.map(c => c.x), B: geo.W1, yRoof: geo.yTop, Lh: hiSeg ? hiSeg.Lh : 0, Lh2: geo.segs[0].Lh, step: true };
+  }
+
+  function frameCasesStep(inp, fr, geo, ctx, crn) {
+    const E = fr.elems, s = ctx.s, cl = ctx.cl, cases = {};
+    const xc = (geo.xa + geo.xb) / 2;
+    const G = { el: {}, nod: [] };
+    E.forEach((e, k) => {
+      let wy = -e.wSelf;
+      if (e.g === 'raf') wy -= (e.part === 'lo' ? ctx.gRoof2 : ctx.gRoof) * s;
+      if (e.g === 'col' && e.kind !== 'I' && e.clad) wy -= ctx.gWall * s;
+      G.el[k] = [0, wy];
+    });
+    if (crn) fr.cons.forEach(c => { const P = crn.gRun * s; G.nod.push({ n: c.n, fy: -P, m: -c.side * P * crn.ecr }); });
+    cases.G = G;
+    // bora: μ1 në të gjitha çatitë + grumbullimi pranë shkallës në çatinë e aneksit (EN 1991-1-3 §5.3.6)
+    const dr = cl.drift;
+    const muLo = e => {
+      const sg = geo.segs[e.seg], xm = (fr.nodes[e.i].x + fr.nodes[e.j].x) / 2;
+      const d = Math.abs(xm - (sg.stepAt ? sg.x1 : sg.x0));
+      return dr.mu2 > dr.mu1 && d < dr.ls ? dr.mu2 - (dr.mu2 - dr.mu1) * d / dr.ls : dr.mu1;
+    };
+    const snow = (fl, fr2) => {
+      const c = { el: {} };
+      E.forEach((e, k) => {
+        if (e.g !== 'raf') return;
+        let mu;
+        if (e.part === 'lo') mu = muLo(e);
+        else { mu = cl.mu; if (geo.duo) mu *= (fr.nodes[e.i].x + fr.nodes[e.j].x) / 2 < xc ? fl : fr2; }
+        c.el[k] = [0, -mu * inp.sk * s * Math.abs(e.c)];
+      });
+      return c;
+    };
+    cases.S = snow(1, 1);
+    if (geo.duo) cases.SA = snow(1, 0.5);
+    // era
+    const hd = cl.hr / inp.W;
+    const cD = interp([0.25, 1], [0.7, 0.8], hd), cE = interp([0.25, 1], [-0.3, -0.5], hd);
+    const deg = cl.deg, e0 = Math.min(inp.L, 2 * cl.hr);
+    const slopeCpe = (zA, zB, wA, total, tab) => { const a = interp(ANG, tab[zA], deg), b = interp(ANG, tab[zB], deg), w = Math.min(wA, total); return (a * w + b * (total - w)) / total; };
+    const spanOf = sg => geo.spans.findIndex(sp => sg.x0 >= sp.x0 - 1e-6 && sg.x1 <= sp.x1 + 1e-6);
+    const wind = (dir, sign, cpi) => {
+      const c = { el: {} }, qps = cl.qp * s;
+      const tab = sign > 0 ? DUO0.pos : DUO0.neg;
+      const first = dir > 0 ? 0 : geo.spans.length - 1;
+      E.forEach((e, k) => {
+        let cpe, inward;
+        if (e.g === 'col') {
+          if (e.kind === 'I' || !e.clad) return;
+          if (e.kind === 'S') { const ww = (e.left && dir > 0) || (!e.left && dir < 0); cpe = ww ? cD : cE; inward = e.left ? [1, 0] : [-1, 0]; }
+          else { const ww = (e.kind === 'L' && dir > 0) || (e.kind === 'R' && dir < 0); cpe = ww ? cD : cE; inward = e.kind === 'L' ? [1, 0] : [-1, 0]; }
+        } else {
+          const sg = geo.segs[e.seg], isFirst = spanOf(sg) === first;
+          if (sg.part === 'hi' && geo.duo) {
+            const xm = (fr.nodes[e.i].x + fr.nodes[e.j].x) / 2, leftHalf = xm < xc;
+            const facing = (leftHalf && dir > 0) || (!leftHalf && dir < 0);
+            if (isFirst && facing) cpe = slopeCpe('G', 'H', e0 / 10, geo.W1 / 2, tab);
+            else if (isFirst) cpe = slopeCpe('J', 'I', e0 / 10, geo.W1 / 2, tab);
+            else cpe = interp(ANG, facing ? tab.H : tab.I, deg);
+          } else {
+            const rises = (sg.y1 - sg.y0) * dir > 0;
+            const T = rises ? (sign > 0 ? MONO0.pos : MONO0.neg) : MONO180;
+            const Wd = sg.x1 - sg.x0;
+            cpe = isFirst ? (interp(ANG, T.G, deg) * Math.min(e0 / 10, Wd) + interp(ANG, T.H, deg) * Math.max(0, Wd - e0 / 10)) / Wd : interp(ANG, T.H, deg);
+          }
+          inward = [e.s, -e.c];
+        }
+        const p = qps * (cpe - cpi);
+        c.el[k] = [p * inward[0], p * inward[1]];
+      });
+      return c;
+    };
+    cases.WP = wind(1, 1, -0.3); cases.WPn = wind(-1, 1, -0.3);
+    cases.WN = wind(1, -1, 0.2); cases.WNn = wind(-1, -1, 0.2);
+    const W90 = { el: {} };
+    const cHi = interp(ANG, geo.duo ? DUO90H : MONO90H, deg), cLo = interp(ANG, MONO90H, deg);
+    E.forEach((e, k) => {
+      let cpe, inward;
+      if (e.g === 'col') { if (e.kind === 'I' || !e.clad) return; cpe = -0.8; inward = e.kind === 'L' || (e.kind === 'S' && e.left) ? [1, 0] : [-1, 0]; }
+      else { cpe = e.part === 'lo' ? cLo : cHi; inward = [e.s, -e.c]; }
+      const p = cl.qp * s * (cpe - 0.2);
+      W90.el[k] = [p * inward[0], p * inward[1]];
+    });
+    cases.W90 = W90;
+    cases.U = { nod: fr.colTops.map(n => ({ n, fx: 1 })) };
+    if (crn) {
+      // CV1: rrotat me ngarkesë maksimale në shinën majtas; CV2: djathtas; CH: forca tërthore në të dyja shinat (+x)
+      const cv = left => ({ nod: fr.cons.map(c => { const P = (c.side > 0) === left ? crn.Rmax : crn.Rmin; return { n: c.n, fy: -P, m: -c.side * P * crn.ecr }; }) });
+      cases.CV1 = cv(true); cases.CV2 = cv(false);
+      cases.CH = { nod: fr.cons.map(c => ({ n: c.n, fx: crn.Htf, m: -crn.dz * crn.Htf })) };
+    }
+    return { cases, cD, cE };
+  }
+
+  function analyseStep(inp, geo, S, ctx, crn) {
+    const fr = buildFrameStep(inp, geo, S, crn);
+    assemble(fr);
+    if (fr.singular) return { ok: false, reason: 'singular', util: 9, maxU: 9, members: {}, sls: { hi: { u: 9 }, lo: { u: 9 } }, uDhHi: 9, uDhLo: 9, uCr: 0 };
+    const { cases } = frameCasesStep(inp, fr, geo, ctx, crn);
+    const R = {};
+    Object.keys(cases).forEach(k => { R[k] = runCase(fr, cases[k]); });
+    const nc = fr.colTops.length;
+    const dU = fr.colTops.reduce((a, n) => a + R.U.d[3 * n], 0) / nc;
+    const Kx = nc / dU;
+    const Havg = fr.colTops.reduce((a, n) => a + fr.nodes[n].y, 0) / nc;
+    const ah = Math.min(1, Math.max(2 / 3, 2 / Math.sqrt(Havg)));
+    const am = Math.sqrt(0.5 * (1 + 1 / nc));
+    const phi = ah * am / 200;
+    const sLead = Math.max(1, 0.4 / Math.max(1e-6, ctx.cl.sRoof));
+    const Wseis = R.G.V + (crn ? crn.Wseis : 0);
+    const combos = [];
+    const add = (name, facs, ehfDir, type) => combos.push({ name, facs, ehfDir, type: type || 'ULS' });
+    add('1.35G + 1.5S', [['G', 1.35], ['S', 1.5 * sLead]], 1);
+    if (R.SA) add('1.35G + 1.5S (asimetrike)', [['G', 1.35], ['SA', 1.5]], 1);
+    [[1, 'WP', 'WN', '→'], [-1, 'WPn', 'WNn', '←']].forEach(([d, wp, wn, ar]) => {
+      add('1.35G + 1.5S + 0.9W' + ar, [['G', 1.35], ['S', 1.5], [wp, 0.9]], d);
+      add('1.35G + 1.5W' + ar + ' + 0.75S', [['G', 1.35], [wp, 1.5], ['S', 0.75]], d);
+      add('1.0G + 1.5W' + ar + ' (thithje)', [['G', 1.0], [wn, 1.5]], d);
+    });
+    add('1.0G + 1.5W (gjatësore)', [['G', 1.0], ['W90', 1.5]], 0);
+    if (crn) {
+      [['CV1', 'shina majtas'], ['CV2', 'shina djathtas']].forEach(([cv, nm]) => [[1, '→', 'WP'], [-1, '←', 'WPn']].forEach(([d, ar, wp]) => {
+        add('1.35G + 1.35C (' + nm + ', H' + ar + ') + 0.75S', [['G', 1.35], [cv, 1.35], ['CH', 1.35 * d], ['S', 0.75]], d);
+        add('1.35G + 1.5S + 1.35C (' + nm + ', H' + ar + ')', [['G', 1.35], ['S', 1.5], [cv, 1.35], ['CH', 1.35 * d]], d);
+        add('1.35G + 1.5W' + ar + ' + 1.35C (' + nm + ') + 0.75S', [['G', 1.35], [wp, 1.5], [cv, 1.35], ['CH', 1.35 * d], ['S', 0.75]], d);
+      }));
+    }
+    [[1, '→'], [-1, '←']].forEach(([d, ar]) => add('G + E' + ar, [['G', 1.0], ['U', d * ctx.cl.Sd * Wseis / nc]], 0, 'SEI'));
+    const out = { fr, R, Kx, phi, combos: [], maxU: 0, gov: null, alphaMin: 99, members: {}, sls: {} };
+    // gjendja kufitare e shërbimit
+    const D1 = combine(R, [[R.G, 1], [R.S, 1]]);
+    fr.spanChk.forEach(sc => {
+      const ends = (-D1.d[3 * sc.a + 1] - D1.d[3 * sc.b + 1]) / 2;
+      const dv = -D1.d[3 * sc.m + 1] - Math.max(0, ends);
+      const lim = sc.L / ctx.limV, u = dv / lim;
+      if (!out.sls[sc.part] || u > out.sls[sc.part].u) out.sls[sc.part] = { dv, lim, u };
+    });
+    out.dv = out.sls.hi.dv; out.dvLim = out.sls.hi.lim; out.uDv = Math.max(out.sls.hi.u, out.sls.lo.u);
+    const hiTops = fr.colTops.filter((n, i) => geo.cols[i].grp === 'hc'), loTops = fr.colTops.filter((n, i) => geo.cols[i].grp === 'lc');
+    let dhH = 0, dhL = 0;
+    [R.WP, R.WPn].forEach(r => { hiTops.forEach(n => { dhH = Math.max(dhH, Math.abs(r.d[3 * n])); }); loTops.forEach(n => { dhL = Math.max(dhL, Math.abs(r.d[3 * n])); }); });
+    out.dh = dhH; out.dhLim = geo.H / ctx.limH; out.dh2 = dhL; out.dhLim2 = geo.H2 / ctx.limH;
+    out.uDhHi = dhH / out.dhLim; out.uDhLo = dhL / out.dhLim2; out.uDh = Math.max(out.uDhHi, out.uDhLo);
+    out.uCr = 0;
+    if (crn) {
+      let dc = 0;
+      [combine(R, [[R.CV1, 1 / crn.phi], [R.CH, 1]]), combine(R, [[R.CV2, 1 / crn.phi], [R.CH, -1]])].forEach(r => fr.cons.forEach(c => { dc = Math.max(dc, Math.abs(r.d[3 * c.n])); }));
+      out.dCr = dc; out.dCrLim = crn.yCons / 400; out.uCr = dc / out.dCrLim;
+    }
+    const noAmp = { G: 1, S: 1, SA: 1, Q: 1, CV1: 1, CV2: 1 };
+    for (const cb of combos) {
+      let facs = cb.facs.map(([k, f]) => [R[k], f]);
+      const base = combine(R, facs);
+      const V = Math.max(1e-6, base.V);
+      const alpha = Kx * Havg / V;
+      let amp = 1;
+      if (V > 1) {
+        out.alphaMin = Math.min(out.alphaMin, alpha);
+        if (alpha < 3) out.alphaFail = true;
+        if (alpha < 10) amp = 1 / (1 - 1 / Math.max(alpha, 3.01));
+      }
+      facs = cb.facs.map(([k, f]) => [R[k], noAmp[k] ? f : f * amp]);
+      if (cb.ehfDir !== 0) facs.push([R.U, cb.ehfDir * phi * V / nc * amp]);
+      const res = combine(R, facs);
+      fr.elems.forEach((e, k) => {
+        const f = res.fe[k], q = res.q[k];
+        let Nmax = 0; const pts = [];
+        for (let p = 0; p <= 4; p++) { const r = forcesAt(e, f, q, e.L * p / 4); pts.push(r); Nmax = Math.max(Nmax, -r.N); }
+        for (const r of pts) {
+          let Llt, Lcz;
+          const outerComp = e.yOut === 0 ? false : (r.M > 0 ? e.yOut > 0 : e.yOut < 0);
+          if (e.g === 'raf') { const pSp = e.part === 'lo' ? ctx.purlinSp2 : ctx.purlinSp, fly = e.part === 'lo' ? ctx.flyRaf2 : ctx.flyRaf; Llt = outerComp ? pSp : fly; Lcz = fly; }
+          else if (e.kind === 'S' || e.kind === 'I') { Llt = e.Lz; Lcz = e.Lz; }
+          else { Lcz = Math.min(ctx.flyCol, e.Lz); Llt = outerComp ? Math.min(ctx.railSp, e.Lz) : Lcz; }
+          const chk = checkI(e.sec, ctx.grade, { N: Nmax > 0 ? Nmax : -r.N, M: r.M, V: r.V, Lcy: e.Lsys, Lcz, Llt, haunch: e.haunch });
+          const mk = e.mk;
+          if (!out.members[mk] || chk.u > out.members[mk].u) out.members[mk] = { u: chk.u, gov: chk.gov, combo: cb.name, N: Nmax, M: r.M, V: r.V, cls: chk.cls };
+          if (chk.u > out.maxU) { out.maxU = chk.u; out.gov = { mk, combo: cb.name, gov: chk.gov }; }
+        }
+      });
+      out.combos.push({ name: cb.name, alpha, amp, res });
+    }
+    out.Havg = Havg;
+    out.members.col = out.members.hc; out.members.raf = out.members.hr;
+    out.ok = out.maxU <= 1.0 && out.uDv <= 1 && out.uDh <= 1 && out.uCr <= 1 && !out.alphaFail;
+    out.util = Math.max(out.maxU, out.uDv, out.uDh, out.uCr);
+    return out;
+  }
+
+  // zgjedhja e profileve: rritje e grupit që nuk kalon, pastaj ulje hap pas hapi sa kohë kalon
+  function optimiseStep(inp, geo, ctx, crn, lists, idx0) {
+    const G = ['hc', 'hr', 'lc', 'lr'];
+    const idx = Object.assign({ hc: 0, hr: 0, lc: 0, lr: 0 }, idx0 || {});
+    G.forEach(g => { idx[g] = Math.min(idx[g], lists[g].length - 1); });
+    const secs = () => { const S = {}; G.forEach(g => { S[g] = lists[g][idx[g]]; }); return S; };
+    const bump = (g, f, prop) => {
+      const L = lists[g]; if (idx[g] >= L.length - 1) return false;
+      const need = L[idx[g]][prop] * f; let j = idx[g] + 1;
+      while (j < L.length - 1 && L[j][prop] < need) j++;
+      idx[g] = j; return true;
+    };
+    let an = null, evals = 0;
+    for (let it = 0; it < 90; it++) {
+      an = analyseStep(inp, geo, secs(), ctx, crn); evals++;
+      if (an.ok) break;
+      let moved = false;
+      G.forEach(g => { const u = an.members[g] ? an.members[g].u : 0; if (u > 1) moved = bump(g, Math.min(2.5, Math.pow(u, 0.85)), 'Wply') || moved; });
+      if (an.sls.hi.u > 1) moved = bump('hr', Math.min(3, an.sls.hi.u), 'Iy') || moved;
+      if (an.sls.lo.u > 1) moved = bump('lr', Math.min(3, an.sls.lo.u), 'Iy') || moved;
+      if (an.uDhHi > 1 || an.uCr > 1 || an.alphaFail) moved = bump('hc', Math.min(3, Math.max(an.uDhHi, an.uCr, an.alphaFail ? 1.5 : 1)), 'Iy') || moved;
+      if (an.uDhLo > 1) moved = bump('lc', Math.min(3, an.uDhLo), 'Iy') || moved;
+      if (!moved) break;
+    }
+    if (an.ok) {
+      // ulje me hapin që kursen më shumë peshë: për çdo grup provohen deri në 4 profile më të lehta (edhe nga familja tjetër)
+      const Lg = {}; an.fr.elems.forEach(e => { Lg[e.mk] = (Lg[e.mk] || 0) + e.L * (e.haunch ? 1.6 : 1); });
+      const cache = {};
+      const test = () => { const k = G.map(g => idx[g]).join(','); if (!(k in cache)) { cache[k] = analyseStep(inp, geo, secs(), ctx, crn); evals++; } return cache[k]; };
+      for (let it = 0; it < 40; it++) {
+        let bestMove = null;
+        G.forEach(g => {
+          const keep = idx[g];
+          for (let j = keep - 1, n = 0; j >= 0 && n < 4; j--, n++) {
+            idx[g] = j;
+            const t = test();
+            if (t.ok) { const save = (lists[g][keep].kg - lists[g][j].kg) * (Lg[g] || 0); if (!bestMove || save > bestMove.save) bestMove = { g, j, save, t }; break; }
+          }
+          idx[g] = keep;
+        });
+        if (!bestMove || bestMove.save <= 0) break;
+        idx[bestMove.g] = bestMove.j; an = bestMove.t;
+      }
+    }
+    const S = secs();
+    an.col = S.hc; an.raf = S.hr; an.col2 = S.lc; an.raf2 = S.lr; an.idx = idx; an.evals = evals;
+    return an;
+  }
+
+  // trau i vinçit (i thjeshtë mbi interaksin e portaleve) dhe ngarkesat që i jep kornizës
+  function designCrane(inp, geo, s, ecr) {
+    const C = CRANES[inp.crane]; if (!C) return null;
+    const Lc = geo.W1 - 2 * ecr;
+    const Gb = C.gB * Lc + 2 * C.gE, Qh = C.Q * 9.81 + C.Gh;
+    const RmaxK = Gb / 2 + Qh * (Lc - C.emin) / Lc, RminK = Gb / 2 + Qh * C.emin / Lc;
+    const phi1 = 1.1, phi2 = 1.15;
+    const RmaxD = phi1 * Gb / 2 + phi2 * Qh * (Lc - C.emin) / Lc, RminD = phi1 * Gb / 2 + phi2 * Qh * C.emin / Lc;
+    const Pk = RmaxK / 2, Pd = RmaxD / 2, Pmin = RminD / 2;
+    const HT = 0.1 * Qh, Ht = HT / 2;
+    const aw = C.aw;
+    const M2 = (P, L) => Math.max(P * L / 4, aw < L ? P * Math.pow(L - aw / 2, 2) / (2 * L) : 0);
+    const reac = (P, L) => P * (1 + Math.max(0, L - aw) / L);
+    const fams = inp.craneFam === 'IPE' ? ['IPE'] : inp.craneFam === 'IPE+HEA' ? ['IPE', 'HEA'] : ['HEA'];
+    const list = inp.craneSec && ALL[inp.craneSec] ? [ALL[inp.craneSec]] : famList(fams);
+    let beam = null;
+    for (const sec of list) {
+      const sw = (sec.kg + C.railKg) * KG2KN;
+      const My = 1.35 * M2(Pd, s) + 1.35 * sw * s * s / 8;
+      const Vy = 1.35 * Pd * (aw < s ? 2 - aw / s : 1) + 1.35 * sw * s / 2;
+      const ch = checkI(sec, inp.grade, { M: My, V: Vy, Llt: 1.15 * s, Lcy: s, Lcz: s });
+      const fy = fyOf(inp.grade, sec.tf);
+      const Mz = 1.35 * M2(Ht, s), MzRd = sec.tf * sec.b * sec.b / 4 * fy / 1e6;
+      const uS = Math.max(ch.ucs || 0, ch.ust || 0) + Mz / MzRd;
+      const EI = EK * sec.Iy * 1e-8, EIz = EK * sec.Iz * 1e-8;
+      const a = aw < s ? (s - aw) / 2 : s / 2, nW = aw < s ? 2 : 1;
+      const dz = nW * Pk * a * (3 * s * s - 4 * a * a) / (48 * EI) + 5 * sw * Math.pow(s, 4) / (384 * EI);
+      const dy = nW * Ht * a * (3 * s * s - 4 * a * a) / (48 * EIz);
+      const dLim = Math.min(s / 600, 0.025), dyLim = s / 600;
+      const parts = [[uS, 'Përkulje me qëndrueshmëri anësore + forca tërthore'], [ch.uV || 0, 'Prerja'], [dz / dLim, 'Ulja vertikale (L/600)'], [dy / dyLim, 'Zhvendosja anësore (L/600)']];
+      const top = parts.reduce((a2, p) => p[0] > a2[0] ? p : a2);
+      beam = { sec, u: top[0], gov: top[1], uS, uD: dz / dLim, dz, dy, dLim, My, Vy, Mz };
+      if (top[0] <= 1) break;
+    }
+    const railTop = Math.max(2.5, Math.min(inp.craneH, geo.H - 0.3));
+    const hb = beam.sec.h / 1000;
+    const yCons = railTop - C.railH - hb;
+    return {
+      cap: inp.crane, C, ecr, Lc, Gb, Qh, RmaxK, RminK, Pk, Pd, Pmin, HT, Ht, aw, beam, phi: RmaxD / RmaxK,
+      Rmax: reac(Pd, s), Rmin: reac(Pmin, s), Htf: reac(Ht, s), RkMax: reac(Pk, s),
+      gRun: (beam.sec.kg + C.railKg) * KG2KN, railTop, yCons, dz: hb + C.railH, Wseis: Gb + C.Gh
+    };
+  }
+  function designConsole(crn, hcSec, grade, s) {
+    const ek = Math.max(0.15, crn.ecr - hcSec.h / 2000);
+    const Rd = 1.35 * crn.Rmax + 1.35 * crn.gRun * s;
+    const Hd = 1.35 * crn.Htf;
+    let best = null;
+    for (const sec of famList(['HEA', 'IPE'])) {
+      if (sec.b < crn.beam.sec.b * 0.75) continue;
+      const ch = checkI(sec, grade, { M: Rd * ek, V: Rd, N: 0, Llt: ek, Lcy: ek, Lcz: ek });
+      const u = ch.u + Hd * ek / (sec.Wplz * 1e3 * fyOf(grade, sec.tf) / 1e6) * 0.5;
+      best = { sec, u, gov: ch.gov, ek, Rd, len: ek + crn.beam.sec.b / 2000 + 0.05 };
+      if (u <= 1) break;
+    }
+    return best;
+  }
+
+  function designStep(inp) {
+    const t0 = Date.now();
+    const out = { inp, warn: [], step: true };
+    const nb = Math.max(1, Math.ceil(inp.L / inp.bayMax - 1e-9));
+    const s = inp.L / nb;
+    out.nBays = nb; out.bay = s; out.nFrames = nb + 1;
+    const geo = stepGeo(inp);
+    if (Math.abs((inp.W || 0) - geo.W) > 1e-6) inp.W = geo.W;
+    inp.nSpans = 1; inp.mezz = false; inp.stairs = 'none';
+    out.geo = geo; out.B = geo.W1;
+    const W = geo.W, H = geo.H, sl = inp.slope;
+    // klima
+    const deg = Math.atan(sl) * 180 / Math.PI, hr = geo.hMax;
+    const qp = qpeak(inp.vb, inp.terrain, hr);
+    const soilS = { A: 1.0, B: 1.2, C: 1.15, D: 1.35, E: 1.4 }[inp.soil] || 1.15;
+    const Sd = Math.max(0.2 * inp.ag, inp.ag * soilS * 2.5 / (inp.q || 1.5));
+    const mu1 = 0.8, hS = Math.max(0.1, geo.hStep);
+    let muw = (geo.W1 + geo.W2) / (2 * hS);
+    muw = Math.max(0.8, Math.min(4, Math.min(muw, 2 * hS / Math.max(0.1, inp.sk))));
+    const mus = deg > 15 && geo.duo ? 0.5 * mu1 * geo.W1 / 2 / Math.max(5, Math.min(15, 2 * hS)) : 0;
+    const drift = { h: hS, mu1, muw, mus, mu2: mus + muw, ls: Math.max(5, Math.min(15, 2 * hS)), b1: geo.W1, b2: geo.W2 };
+    const cl = { deg, hr, qp, s: mu1 * inp.sk, mu: mu1, Sd, soilS, drift, sRoof: mu1 * inp.sk };
+    out.cl = cl;
+    const muAtD = d => drift.mu2 > mu1 && d < drift.ls ? drift.mu2 - (drift.mu2 - mu1) * d / drift.ls : mu1;
+    // mbulesa dhe riglat
+    const rKg = cladKg(inp.roofType, inp.roofT, inp.roofCore), wKg = cladKg(inp.wallType, inp.wallT, inp.wallCore);
+    const cosA = 1 / Math.sqrt(1 + sl * sl);
+    const slopeLenHi = geo.duo ? Math.hypot(geo.W1 / 2, sl * geo.W1 / 2) : Math.hypot(geo.W1, sl * geo.W1);
+    const slopeLenLo = Math.hypot(geo.W2, sl * geo.W2);
+    const pTab = inp.roofType === 'sheet' ? PURLIN_SPAN[0] : (PURLIN_SPAN[inp.roofT] || 2.0);
+    const gClad = rKg * KG2KN, gExtra = inp.gExtra + (inp.pv ? 0.15 : 0);
+    const purlinList = inp.purlinFam === 'IPE' ? famList(['IPE']) : famList(['RHS']);
+    const pc = inp.purlinCont !== false && nb > 1;
+    const purl = (slopeLen, sRoof, duo) => {
+      let aP = inp.purlinAuto ? pTab * (sRoof > 1.5 ? 0.85 : 1) : inp.purlinSp;
+      const nPper = Math.ceil(slopeLen / aP - 1e-9) + 1;
+      aP = slopeLen / (nPper - 1);
+      const cpeUp = duo ? (interp(ANG, DUO0.neg.G, deg) + interp(ANG, DUO0.neg.H, deg)) / 2 : (interp(ANG, MONO180.G, deg) + interp(ANG, MONO180.H, deg)) / 2;
+      const wUp = Math.max(0, 1.5 * qp * (-cpeUp + 0.2) - 1.0 * (gClad + gExtra) * cosA) * aP;
+      const wDn = (1.35 * (gClad + gExtra) + 1.5 * Math.max(sRoof * cosA, 0.4)) * aP * cosA;
+      const wSl = ((gClad + gExtra) + sRoof * cosA) * aP * cosA;
+      const r = designBeam(inp.purlinSec && ALL[inp.purlinSec] ? [ALL[inp.purlinSec]] : purlinList, inp.grade, { L: s, wD: wDn, wU: wUp, wS: wSl, lim: 200, LltD: 0.5, LltU: s / 2, cont: pc });
+      return Object.assign(r, { sp: aP, nPerSlope: nPper, wDn, wUp, cont: pc, sRoof });
+    };
+    out.purlin = purl(slopeLenHi, cl.s, geo.duo);
+    out.purlin.lines = out.purlin.nPerSlope * (geo.duo ? 2 : 1);
+    const sLo = inp.sk * muAtD(Math.min(pTab, drift.ls));
+    out.purlin2 = purl(slopeLenLo, sLo, false);
+    out.purlin2.lines = out.purlin2.nPerSlope * geo.nA;
+    // riglat e fasadës
+    const sockel = Math.min(inp.sockel || 0, geo.H2 - 1);
+    const rTab = inp.wallType === 'sheet' ? RAIL_SPAN[0] : (RAIL_SPAN[inp.wallT] || 2.5);
+    const aR = inp.railAuto ? rTab : inp.railSp;
+    const nRail = h => Math.max(2, Math.ceil(Math.max(0.5, h - sockel) / aR - 1e-9) + 1);
+    const railList = inp.railFam === 'IPE' ? famList(['IPE']) : famList(['RHS']);
+    const railRes = designBeam(inp.railSec && ALL[inp.railSec] ? [ALL[inp.railSec]] : railList, inp.grade, { L: s, wD: 1.5 * qp * 1.1 * aR, wS: qp * 1.1 * aR, lim: 150, LltD: s / 2, cont: pc });
+    const stepH = geo.steps.length ? geo.steps[0].y1 - geo.steps[0].y0 : 0;
+    out.rail = Object.assign(railRes, { sp: aR, n: nRail(H), n2: nRail(geo.H2), nStep: Math.max(1, Math.ceil((stepH - 0.3) / aR - 1e-9)) });
+    // vinçi
+    let ecr = 0.5, crn = inp.crane > 0 ? designCrane(inp, geo, s, ecr) : null;
+    const gRoofHi = gClad + gExtra + out.purlin.sec.kg * KG2KN / out.purlin.sp;
+    const gRoofLo = gClad + gExtra + out.purlin2.sec.kg * KG2KN / out.purlin2.sp;
+    const gWall = wKg * KG2KN + out.rail.sec.kg * KG2KN / aR;
+    const ctx = { cl, gRoof: gRoofHi, gRoof2: gRoofLo, gWall, s, grade: inp.grade, purlinSp: out.purlin.sp, purlinSp2: out.purlin2.sp, railSp: aR,
+      flyRaf: Math.min(2 * out.purlin.sp, slopeLenHi), flyRaf2: Math.min(2 * out.purlin2.sp, slopeLenLo), flyCol: Math.min(H, 2 * aR), limV: inp.limV || 200, limH: inp.limH || 150 };
+    out.ctx = ctx;
+    const colFams = inp.colFam === 'both' ? ['IPE', 'HEA'] : [inp.colFam || 'HEA'];
+    const rafFams = inp.rafFam === 'both' ? ['IPE', 'HEA'] : [inp.rafFam || 'IPE'];
+    const lists = {
+      hc: inp.colSec && ALL[inp.colSec] ? [ALL[inp.colSec]] : famList(colFams),
+      hr: inp.rafSec && ALL[inp.rafSec] ? [ALL[inp.rafSec]] : famList(rafFams),
+      lc: inp.col2Sec && ALL[inp.col2Sec] ? [ALL[inp.col2Sec]] : famList(colFams),
+      lr: inp.raf2Sec && ALL[inp.raf2Sec] ? [ALL[inp.raf2Sec]] : famList(rafFams)
+    };
+    let best = optimiseStep(inp, geo, ctx, crn, lists);
+    let evals = best.evals;
+    if (crn) {
+      // shina larg aksit të kolonës sa duhet për kolonën dhe traun e vinçit
+      const need = Math.round((best.col.h / 2000 + crn.beam.sec.b / 2000 + 0.12) * 20) / 20;
+      if (need > ecr + 0.01) { ecr = need; crn = designCrane(inp, geo, s, ecr); best = optimiseStep(inp, geo, ctx, crn, lists, best.idx); evals += best.evals; }
+    }
+    if (!best.ok) {
+      if (inp.colSec || inp.rafSec) out.warn.push('Profilet e zgjedhura me dorë nuk i plotësojnë kontrollet e kornizës. Zgjidh profile më të rënda ose kthe zgjedhjen në automatike.');
+      else out.warn.push('Korniza nuk kalon as me profilet më të rënda. Ul lartësinë ose interaksin, ose zgjidh vinç më të lehtë.');
+    }
+    out.frame = best; out.evals = evals;
+    out.reactions = reactions(best);
+    // vinçi: konsolat dhe sasitë
+    if (crn) {
+      const cons = designConsole(crn, best.col, inp.grade, s);
+      const C = crn.C;
+      const kgBeam = 2 * inp.L * crn.beam.sec.kg * 1.02, kgRail = 2 * inp.L * C.railKg, kgCons = 2 * out.nFrames * cons.len * cons.sec.kg * 1.3, kgStops = 4 * 25;
+      out.crane = Object.assign(crn, { cons, kg: kgBeam + kgRail + kgCons + kgStops, parts: { beam: kgBeam, rail: kgRail, cons: kgCons, stops: kgStops }, xL: geo.xa + ecr, xR: geo.xb - ecr });
+      const clrNeed = C.clr, eaveLow = Math.min(...geo.cols.filter(c => c.grp === 'hc').map(c => c.top));
+      if (eaveLow - crn.railTop < clrNeed) out.warn.push('Mbi shinën e vinçit mbeten ' + c2(eaveLow - crn.railTop) + ' m deri te strehë; vinçi ' + c1(C.Q) + ' t kërkon rreth ' + c2(clrNeed) + ' m. Ul shinën ose ngri lartësinë e pjesës së lartë.');
+      if (crn.beam.u > 1) out.warn.push('Trau i vinçit nuk kalon as me ' + crn.beam.sec.name + '. Zvogëlo interaksin e portaleve.');
+      if (cons.u > 1) out.warn.push('Konsola e vinçit nuk kalon me ' + cons.sec.name + '.');
+    } else out.crane = null;
+    if (geo.h2Clamped) out.warn.push('Pjesa e ulët me ' + c2(inp.H2) + ' m do të dilte mbi çatinë e lartë; u përdor ' + c2(geo.H2) + ' m.');
+    if (geo.hStep < 0.8) out.warn.push('Diferenca e lartësisë te kalimi nga pjesa e ulët te e larta është vetëm ' + c2(geo.hStep) + ' m. Ul lartësinë e pjesës së ulët ose ngri pjesën e lartë.');
+    // kolonat e timpanit
+    const postMax = inp.postSp || 6;
+    const posts = [];
+    geo.spans.forEach(sp => {
+      const B = sp.x1 - sp.x0, np = Math.max(0, Math.ceil(B / postMax - 1e-9) - 1);
+      for (let q = 1; q <= np; q++) { const x = sp.x0 + B * q / (np + 1); posts.push({ x, h: geo.yTop(x), part: sp.part }); }
+    });
+    out.posts = posts;
+    const hpMax = posts.reduce((a, p) => Math.max(a, p.h), 0);
+    const pSp = posts.length ? W / (posts.length + geo.spans.length) : geo.W1;
+    if (posts.length) {
+      const postList = inp.postFam === 'RHS' ? famList(['RHS']) : inp.postFam === 'HEA' ? famList(['HEA']) : famList(['IPE']);
+      const o = { L: hpMax, wD: 1.5 * qp * 1.1 * pSp, wS: qp * 1.1 * pSp, lim: 150, LltD: Math.min(hpMax, 2 * aR) };
+      out.post = Object.assign(designBeam(inp.postSec && ALL[inp.postSec] ? [ALL[inp.postSec]] : postList, inp.grade, o), { sp: pSp, hMax: hpMax });
+    }
+    // kontraventimet
+    let gableArea = 0;
+    for (let i = 0; i < geo.outline.length - 1; i++) { const [xa, ya] = geo.outline[i], [xb, yb] = geo.outline[i + 1]; gableArea += (xb - xa) * (ya + yb) / 2; }
+    out.gableArea = gableArea;
+    const cD = interp([0.25, 1], [0.7, 0.8], hr / W);
+    const fric = 0.02 * qp * Math.max(0, inp.L - Math.min(2 * W, 4 * hr)) * (W + 2 * H);
+    const Fwind = 1.5 * (qp * (cD + 0.3) * gableArea * 0.5);
+    const FwindLong = 1.5 * (qp * 1.1 * gableArea + fric);
+    const nbb = inp.L > 100 ? 4 : inp.L > 60 ? 3 : 2;
+    const frameKg = best.fr.elems.reduce((a, e) => a + e.L * e.sec.kg * (e.haunch ? 1.6 : 1), 0);
+    const roofArea = geo.segs.reduce((a, sg) => a + Math.hypot(sg.x1 - sg.x0, sg.y1 - sg.y0), 0) * inp.L;
+    const wallArea = inp.L * (geo.walls.right.h + geo.walls.left.h + geo.steps.reduce((a, st) => a + st.y1 - st.y0, 0));
+    const roofW = ((gRoofHi + gRoofLo) / 2 + 0.05) * roofArea + frameKg * out.nFrames * KG2KN + gWall * wallArea / 2 + (crn ? crn.Wseis + crn.gRun * inp.L * 2 : 0);
+    const Fseis = Sd * roofW;
+    const HL = crn ? 0.1 * crn.RmaxK : 0;
+    const Fside = Math.max(FwindLong, Fseis) / 2 + 1.35 * HL;
+    const Fbay = Fside / nbb;
+    const bp = posts.length ? pSp : geo.W1;
+    const Rg = Math.max(Fwind / 2, Fseis / (2 * nbb));
+    const roofRod = rodFor(Rg * Math.hypot(bp, s) / s);
+    const tiers = Math.max(1, Math.ceil(H / (1.3 * s)));
+    const wallRod = rodFor(Fbay * Math.hypot(s, H / tiers) / s);
+    const strut = designColumn(famList(['SHS']), inp.grade, Math.max(Rg, Fbay), s, 0);
+    let roofBrLen = 0;
+    geo.segs.forEach(sg => { const dx = sg.x1 - sg.x0, np = Math.max(1, Math.round(dx / Math.max(2.5, bp))); roofBrLen += nbb * np * 2 * Math.hypot(Math.hypot(dx, sg.y1 - sg.y0) / np, s); });
+    let wallBrLen = 0;
+    geo.braceLines.forEach(l => { const t = Math.max(1, Math.ceil(l.h / (1.3 * s))); wallBrLen += nbb * 2 * t * Math.hypot(s, l.h / t); });
+    const strutLines = geo.struts.length;
+    out.brace = { nbb, roofRod, wallRod, strut, tiers, roofBrLen, wallBrLen, strutLen: strutLines * inp.L, Fwind, FwindLong, Fseis, Fbay, Rg, bp, lines: geo.braceLines };
+    out.mezz = null; out.stairs = null;
+    if (out.purlin.u > 1) out.warn.push('Riglat e çatisë së lartë nuk kalojnë me ' + out.purlin.sec.name + '.');
+    if (out.purlin2.u > 1) out.warn.push('Riglat e çatisë së ulët (me borën e grumbulluar) nuk kalojnë me ' + out.purlin2.sec.name + '.');
+    if (out.rail.u > 1) out.warn.push('Riglat e fasadës nuk kalojnë me ' + out.rail.sec.name + '.');
+    if (out.post && out.post.u > 1) out.warn.push('Kolonat e fasadës ballore nuk kalojnë me ' + out.post.sec.name + '. Zvogëlo interaksin e tyre.');
+    if (roofRod.fail || wallRod.fail) out.warn.push('Kontraventimet kërkojnë më shumë se ' + nbb + ' interakse të lidhura ose profile në vend të shufrave.');
+    out.open = layoutOpenings(inp, out);
+    out.open.warn.forEach(w => out.warn.push(w));
+    out.qty = quantitiesStep(inp, out, { sockel });
+    out.ms = Date.now() - t0;
+    return out;
+  }
+
+  function quantitiesStep(inp, out, g) {
+    const geo = out.geo, fr = out.frame.fr, nF = out.nFrames, L = inp.L, W = geo.W;
+    const q = { steel: {}, area: {}, len: {}, count: {} };
+    q.steel.portal = fr.elems.reduce((a, e) => a + e.L * e.sec.kg * (e.g === 'raf' && e.haunch ? 1.6 : 1), 0) * nF;
+    q.steel.purlin = (out.purlin.lines * out.purlin.sec.kg + out.purlin2.lines * out.purlin2.sec.kg) * L * 1.03;
+    const rl = out.rail;
+    const sideLines = (geo.nA === 2 ? 0 : rl.n) + rl.n2 * geo.nA + rl.nStep * geo.nA;
+    q.steel.rail = (sideLines * L + 2 * out.gableArea / rl.sp) * rl.sec.kg * 1.03;
+    q.steel.post = out.post ? 2 * out.posts.reduce((a, p) => a + p.h, 0) * out.post.sec.kg : 0;
+    const b = out.brace;
+    q.steel.brace = b.roofBrLen * b.roofRod.kg + b.wallBrLen * b.wallRod.kg + b.strutLen * b.strut.sec.kg;
+    const OR = openingRows(inp), sumO = (a, f) => a.reduce((t, d) => t + f(d), 0);
+    const indD = OR.doors.filter(d => d.type !== 'kemb'), pedD = OR.doors.filter(d => d.type === 'kemb');
+    q.steel.doors = sumO(indD, d => d.n * (2 * d.h + d.w)) * 18.7 + sumO(pedD, d => d.n * (2 * d.h + d.w)) * 8.0;
+    q.steel.crane = out.crane ? out.crane.kg : 0;
+    q.steel.mezz = 0; q.area.mezz = 0; q.vol = 0; q.len.mezzRail = 0;
+    q.steel.stairs = 0; q.area.stairGrating = 0; q.len.stairRail = 0;
+    const base = Object.values(q.steel).reduce((a, x) => a + x, 0);
+    q.steel.conn = base * (inp.connPct / 100);
+    q.steelTotal = base + q.steel.conn;
+    q.steelExt = 0;
+    q.area.doorInd = sumO(indD, d => d.n * d.w * d.h);
+    q.area.pDoor = sumO(pedD, d => d.n * d.w * d.h);
+    q.area.win = sumO(OR.wins, w => w.n * w.w * w.h);
+    const doorA = q.area.doorInd + q.area.pDoor + q.area.win;
+    q.area.roof = L * geo.segs.reduce((a, sg) => a + Math.hypot(sg.x1 - sg.x0, sg.y1 - sg.y0), 0);
+    q.area.roofHi = L * geo.segs.filter(sg => sg.part === 'hi').reduce((a, sg) => a + Math.hypot(sg.x1 - sg.x0, sg.y1 - sg.y0), 0);
+    q.area.sky = q.area.roof * (inp.skyPct || 0) / 100;
+    const sideH = geo.walls.right.h + geo.walls.left.h;
+    const stepH = geo.steps.reduce((a, st) => a + st.y1 - st.y0, 0);
+    q.area.wallGross = L * (sideH + stepH) + 2 * out.gableArea;
+    q.area.wall = Math.max(0, L * (sideH - 2 * g.sockel + stepH) + 2 * (out.gableArea - W * g.sockel) - doorA);
+    q.area.part = inp.partA || 0;
+    q.area.ground = L * W; q.area.total = q.area.ground;
+    const nHiG = geo.duo ? 2 : 1, nG = geo.nA + nHiG;
+    q.len.gutter = nG * L;
+    const perLine = Math.max(2, Math.ceil(L / 15) + 1);
+    q.count.down = nG * perLine;
+    q.len.down = perLine * (geo.nA * geo.H2 + nHiG * geo.H);
+    const verge = 2 * geo.segs.reduce((a, sg) => a + Math.hypot(sg.x1 - sg.x0, sg.y1 - sg.y0), 0);
+    const corners = 2 * (geo.walls.right.h + geo.walls.left.h) + 2 * stepH;
+    q.len.flash = L * (1 + geo.nA) + verge + corners + 2 * (L + W) + sumO(OR.doors, d => d.n * (2 * d.h + d.w));
+    q.count.doorInd = sumO(indD, d => d.n); q.count.pDoor = sumO(pedD, d => d.n); q.count.motor = sumO(indD.filter(d => d.motor), d => d.n); q.count.win = sumO(OR.wins, w => w.n);
+    q.count.cols = nF * geo.cols.length + 2 * out.posts.length;
+    return q;
+  }
+
   /* Çmimet e brendshme – vlera fillestare (EUR). Përdoruesi i zëvendëson me të tijat. */
   const DEFAULT_PRICES /* plotësohen nga Supabase */ = {
     stMat: 0, stFab: 0, stPaint: 0, stZink: 0, stMont: 0, stairExtra: 0,
@@ -1108,6 +1764,7 @@
     doorSek: 0, doorRoll: 0, motor: 0, pDoor: 0, win: 0,
     deck: 0, concrete: 0, mesh: 0, slabWork: 0, grating: 0, rail: 0,
     truck: 0, truckKg: 20000, crane: 0, tPerDay: 4,
+    craneP: { c2: 0, c32: 0, c5: 0, c10: 0 },
     designPct: 0, designMin: 0, contPct: 0, margin: 0, round: 100, vat: 20, eurAll: 98
   };
 
@@ -1158,6 +1815,10 @@
       if (q.area.stairGrating) add('Shkallët', 'Shkelëse grilë', q.area.stairGrating, 'm²', P.grating, 'Shkallët');
       add('Shkallët', 'Parmak shkalle', q.len.stairRail, 'm', P.rail, 'Shkallët');
     }
+    if (out.crane) {
+      const pr = (P.craneP || {})['c' + String(out.crane.cap).replace('.', '')] || 0;
+      if (pr > 0) add('Vinçi', 'Vinç urë ' + c1(out.crane.cap) + ' t, drita ' + c2(out.crane.Lc) + ' m (furnizim, instalim elektrik, montim, testim)', 1, 'copë', pr, 'Vinçi urë');
+    }
     // transporti
     const trSteel = Math.ceil(q.steelTotal / (P.truckKg || 20000));
     const panCap = t => 60000 / Math.max(20, t);
@@ -1181,5 +1842,5 @@
     return { items, direct, design, cont, cost, price, profit: price - cost, groups, perM2: price / area, perM2Total: price / q.area.total, effKg: price / q.steelTotal, costKg: cost / q.steelTotal, steelRate, trucks: trSteel + trPan };
   }
 
-  root.KapEngine = { DEFAULT_PRICES, SEC, ALL, famList, design, costs, checkI, checkRHS, qpeak, climate, USES, DECKS, buildFrame, analyseFrame, interp, mkRHS, forcesAt, cladKg, assemble, runCase, kLocal, SIDES, SIDE_NAME, DOOR_TYPES, migrateOpenings, openingRows, layoutOpenings, describeOpenings };
+  root.KapEngine = { DEFAULT_PRICES, SEC, ALL, famList, design, costs, checkI, checkRHS, qpeak, climate, USES, DECKS, buildFrame, analyseFrame, interp, mkRHS, forcesAt, cladKg, assemble, runCase, kLocal, SIDES, SIDE_NAME, DOOR_TYPES, migrateOpenings, openingRows, layoutOpenings, describeOpenings, CRANES, stepGeo };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -41,7 +41,7 @@ window.Draw = (function () {
       line(x + 64, y, x + 64, y + bh, pal.ink, 0.7) + line(x + 64, y + bh / 2, x + bw, y + bh / 2, pal.ink, 0.5) +
       txt(x + 32, y + 23, meta.company || 'ONI-EL', pal, { size: 13, w: 700, ls: 1 }) +
       txt(x + 70, y + 14, title, pal, { size: 11, w: 600, anchor: 'start' }) +
-      txt(x + 70, y + 32, (meta.project || '') + ' · paraprak', pal, { size: 10, anchor: 'start', fill: pal.dim });
+      txt(x + 70, y + 32, (meta.project || '') + ' · paraprak', pal, { size: ((meta.project || '') + ' · paraprak').length > 34 ? 8.5 : 10, anchor: 'start', fill: pal.dim });
   }
   function wm(w, h, pal, meta) {
     if (!meta || !meta.watermark) return '';
@@ -58,6 +58,7 @@ window.Draw = (function () {
 
   /* ---------- PRERJA TËRTHORE ---------- */
   function section(res, inp, pal, meta) {
+    if (res.geo && res.geo.step) return sectionStep(res, inp, pal, meta);
     const fr = res.frame.fr, yR = fr.yRoof, xs = fr.xs;
     const col = res.frame.col, raf = res.frame.raf;
     const W = inp.W, Hm = Math.max(...xs.map(yR), ...slopesOf(res, inp).map(s => Math.max(yR(s[0]), yR(s[1]))));
@@ -130,6 +131,96 @@ window.Draw = (function () {
     return s + '</svg>';
   }
 
+  /* ---------- PRERJA TËRTHORE · KAPANON ME DY NIVELE ---------- */
+  function sectionStep(res, inp, pal, meta) {
+    const geo = res.geo, F = res.frame;
+    const SEC = { hc: F.col, hr: F.raf, lc: F.col2 || F.col, lr: F.raf2 || F.raf };
+    const W = geo.W, Hm = geo.hMax;
+    const VW = 900, mL = 90, mR = 110, mT = 58, mB = 92;
+    const k = Math.min((VW - mL - mR) / W, 330 / Hm);
+    const VH = Math.round(mT + Hm * k + mB) + 52;
+    const X = x => mL + x * k + ((VW - mL - mR) - W * k) / 2;
+    const Y = y => mT + (Hm - y) * k;
+    let s = head(VW, VH, pal);
+    s += txt(16, 24, 'PRERJA TËRTHORE · PORTALI TIPIK', pal, { size: 14, w: 700, anchor: 'start', ls: 1 });
+    s += `<rect x="${X(-1.2)}" y="${Y(0)}" width="${(W + 2.4) * k}" height="8" fill="url(#hatch)"/>` + line(X(-1.2), Y(0), X(W + 1.2), Y(0), pal.ink, 1.2);
+    // kolonat
+    geo.cols.forEach(c => {
+      const cw = Math.max(4, SEC[c.grp].h / 1000 * k);
+      s += `<rect x="${(X(c.x) - cw / 2).toFixed(1)}" y="${Y(c.top).toFixed(1)}" width="${cw.toFixed(1)}" height="${(c.top * k).toFixed(1)}" fill="${pal.steel}" opacity="0.92"/>`;
+      s += `<rect x="${(X(c.x) - cw / 2 - 5).toFixed(1)}" y="${(Y(0) - 3).toFixed(1)}" width="${(cw + 10).toFixed(1)}" height="3" fill="${pal.ink}"/>`;
+      if (inp.base === 'pinned') s += `<path d="M${X(c.x) - 7} ${Y(0) + 12} L${X(c.x)} ${Y(0) + 1} L${X(c.x) + 7} ${Y(0) + 12} Z" fill="none" stroke="${pal.ink}" stroke-width="1"/>`;
+    });
+    // trarët e çatisë dhe riglat
+    geo.segs.forEach(sg => {
+      const rw = Math.max(4, SEC[sg.grp].h / 1000 * k);
+      const ax = X(sg.x0), ay = Y(sg.y0), bx = X(sg.x1), by = Y(sg.y1);
+      const Ls = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / Ls * rw / 2, ny = (bx - ax) / Ls * rw / 2;
+      s += `<path d="M${(ax - nx).toFixed(1)} ${(ay - ny).toFixed(1)} L${(bx - nx).toFixed(1)} ${(by - ny).toFixed(1)} L${(bx + nx).toFixed(1)} ${(by + ny).toFixed(1)} L${(ax + nx).toFixed(1)} ${(ay + ny).toFixed(1)} Z" fill="${pal.steel}"/>`;
+      const n = (sg.part === 'lo' && res.purlin2 ? res.purlin2 : res.purlin).nPerSlope;
+      for (let q = 0; q < n; q++) {
+        const t = Math.min(0.985, Math.max(0.015, q / (n - 1)));
+        const px = ax + (bx - ax) * t + nx * (1 + 3 / rw * 2), py = ay + (by - ay) * t + ny * (1 + 3 / rw * 2);
+        s += `<rect x="${(px - 3).toFixed(1)}" y="${(py - 3).toFixed(1)}" width="6" height="6" fill="${pal.dim}" transform="rotate(${(Math.atan2(by - ay, bx - ax) * 180 / Math.PI).toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)})"/>`;
+      }
+    });
+    geo.haunch.forEach(hn => {
+      const rw = Math.max(4, SEC[hn.grp].h / 1000 * k);
+      const y0 = Y(hn.y0) + rw / 2, y1 = Y(hn.y1) + rw / 2;
+      s += `<path d="M${X(hn.x)} ${y0} L${X(hn.xe)} ${y1} L${X(hn.x)} ${y0 + rw} Z" fill="${pal.steel}" opacity="0.85"/>`;
+    });
+    // vinçi
+    if (res.crane) {
+      const c = res.crane, bs = c.beam.sec, hb = bs.h / 1000, bb = Math.max(4, bs.b / 1000 * k);
+      [c.xL, c.xR].forEach((x, i) => {
+        const side = i === 0 ? 1 : -1, xc = i === 0 ? geo.xa : geo.xb;
+        s += `<rect x="${(X(x) - bb / 2).toFixed(1)}" y="${Y(c.yCons + hb).toFixed(1)}" width="${bb.toFixed(1)}" height="${Math.max(3, hb * k).toFixed(1)}" fill="none" stroke="${pal.steel}" stroke-width="1.4"/>`;
+        s += `<rect x="${(X(x) - 2).toFixed(1)}" y="${(Y(c.railTop) - 0.5).toFixed(1)}" width="4" height="${Math.max(2, c.C.railH * k).toFixed(1)}" fill="${pal.ink}"/>`;
+        const xf = X(xc) + side * Math.max(2, SEC.hc.h / 2000 * k), xe = X(x) + side * (bb / 2 + 2), yc = Y(c.yCons);
+        s += `<path d="M${xf.toFixed(1)} ${yc.toFixed(1)} L${xe.toFixed(1)} ${yc.toFixed(1)} L${xe.toFixed(1)} ${(yc + 5).toFixed(1)} L${xf.toFixed(1)} ${(yc + Math.max(10, Math.abs(xe - xf) * 0.9)).toFixed(1)} Z" fill="${pal.steel}" opacity="0.9"/>`;
+      });
+      const yB = Y(c.railTop + 0.45);
+      s += `<rect x="${X(c.xL) - 4}" y="${(yB - 5).toFixed(1)}" width="${(X(c.xR) - X(c.xL) + 8).toFixed(1)}" height="7" fill="${pal.accent}" opacity="0.75"/>`;
+      const xt = X(c.xL + (c.xR - c.xL) * 0.42);
+      s += `<rect x="${(xt - 10).toFixed(1)}" y="${(yB + 2).toFixed(1)}" width="20" height="10" fill="${pal.accent}" opacity="0.75"/>` + line(xt, yB + 12, xt, Y(Math.max(1.4, c.railTop * 0.45)), pal.dim, 0.8);
+      s += txt(X(c.xL + (c.xR - c.xL) * 0.7), yB + 20, 'Vinç urë ' + String(c.cap).replace('.', ',') + ' t · trau ' + bs.name, pal, { size: 11, w: 600, fill: pal.ink });
+      s += dimV(Y(c.railTop), Y(0), X(c.xR) - 16, 'shina +' + f2(c.railTop), pal, X(c.xR) - 4, false);
+    }
+    // kuotat horizontale dhe akset
+    const xs = geo.cols.map(c => c.x), yb = Y(0) + 30;
+    xs.forEach((x, i) => { s += line(X(x), Y(0) + 10, X(x), yb + 28, pal.dim, 0.5, '6 3 2 3'); s += bubble(X(x), yb + 40, LET[i] || '?', pal); });
+    for (let i = 0; i < xs.length - 1; i++) s += dimH(X(xs[i]), X(xs[i + 1]), yb, f2(xs[i + 1] - xs[i]), pal);
+    s += dimH(X(0), X(W), yb + 14, f2(W), pal);
+    // kuotat vertikale
+    s += dimV(Y(geo.H2), Y(0), X(0) - 40, 'H2 = ' + f2(geo.H2), pal, X(0) - 6, true);
+    const wl = geo.walls.left;
+    s += dimV(Y(wl.h), Y(0), X(W) + 40, (geo.nA === 2 ? 'H2 = ' : 'H = ') + f2(wl.h), pal, X(W) + 6, false);
+    s += dimV(Y(Hm), Y(0), X(W) + 72, (geo.duo ? 'Kulmi ' : 'H max ') + f2(Hm), pal, X(geo.duo ? (geo.xa + geo.xb) / 2 : geo.xa) + 4, false);
+    geo.steps.forEach(st => { s += txt(X(st.x) + st.side * 8, Y(st.y0) - 6, '+' + f2(st.y0), pal, { size: 10.5, anchor: st.side < 0 ? 'end' : 'start', fill: pal.dim }); });
+    // pjerrësia
+    const slope = (x, y, dir) => { const sx = X(x), sy = Y(y) - 26; return `<path d="M${(sx - 22).toFixed(1)} ${(sy + dir * 22 * inp.slopePct / 100).toFixed(1)} L${(sx + 22).toFixed(1)} ${(sy - dir * 22 * inp.slopePct / 100).toFixed(1)}" stroke="${pal.accent}" stroke-width="1.4" fill="none"/>` + txt(sx, sy + 14, String(inp.slopePct).replace('.', ',') + '%', pal, { size: 12, w: 700, fill: pal.accent }); };
+    geo.segs.filter(sg => sg.part === 'lo').forEach(sg => { const xm = sg.x0 + (sg.x1 - sg.x0) * 0.4; s += slope(xm, sg.y0 + (sg.y1 - sg.y0) * 0.4, sg.y1 > sg.y0 ? 1 : -1); });
+    const hs = geo.segs.find(sg => sg.part === 'hi'), hs2 = geo.segs.filter(sg => sg.part === 'hi').slice(-1)[0];
+    if (hs2) { const tt = geo.duo ? 0.5 : 0.7, xm = hs2.x0 + (hs2.x1 - hs2.x0) * tt; s += slope(xm, hs2.y0 + (hs2.y1 - hs2.y0) * tt, hs2.y1 > hs2.y0 ? 1 : -1); }
+    // etiketat e profileve
+    const lo = geo.segs[0], cL = geo.cols[0], cS = geo.cols[1];
+    s += txt(X(cL.x) + 10, Y(cL.top * 0.45), 'Kolona ' + SEC.lc.name, pal, { size: 11.5, w: 600, anchor: 'start' });
+    s += txt(X(cS.x) + 10, Y(Math.min(cS.top * 0.3, (res.crane ? res.crane.yCons : cS.top) - 1)), 'Kolona ' + SEC.hc.name, pal, { size: 11.5, w: 600, anchor: 'start' });
+    const xl = lo.x0 + (lo.x1 - lo.x0) * 0.62, yl = lo.y0 + (lo.y1 - lo.y0) * 0.62;
+    s += txt(X(xl), Y(yl) + 22, 'Trau ' + SEC.lr.name, pal, { size: 11.5, w: 600 });
+    if (res.purlin2) s += txt(X(xl), Y(yl) + 35, 'Rigla ' + res.purlin2.sec.name + ' / ' + f2(res.purlin2.sp) + ' m', pal, { size: 10, fill: pal.dim });
+    if (hs) {
+      const xh = hs.x0 + (hs.x1 - hs.x0) * 0.3, yh = hs.y0 + (hs.y1 - hs.y0) * 0.3;
+      let y1 = Y(yh) + 22;
+      if (res.crane) { const yBar = Y(res.crane.railTop + 0.45); if (y1 + 16 > yBar - 8 && y1 < yBar + 40) y1 = yBar + 26; }
+      s += txt(X(xh), y1, 'Trau ' + SEC.hr.name, pal, { size: 11.5, w: 600 });
+      s += txt(X(xh), y1 + 13, 'Rigla ' + res.purlin.sec.name + ' / ' + f2(res.purlin.sp) + ' m', pal, { size: 10, fill: pal.dim });
+    }
+    s += titleBlock(VW, VH, pal, meta, 'Prerja tërthore');
+    s += wm(VW, VH, pal, meta);
+    return s + '</svg>';
+  }
+
   /* ---------- PLANIMETRIA ---------- */
   function plan(res, inp, pal, meta) {
     const fr = res.frame.fr, xs = fr.xs;
@@ -179,6 +270,16 @@ window.Draw = (function () {
     });
     // kolonat e timpanit
     res.posts.forEach(p => [0, L].forEach(z => { s += `<rect x="${X(z) - 2.5}" y="${Y(p.x) - 4}" width="5" height="8" fill="${pal.dim}"/>`; }));
+    // pjesët dhe vinçi (kapanon me dy nivele)
+    if (res.geo && res.geo.step) {
+      const g = res.geo;
+      g.spans.forEach(sp => { const lbl = sp.part === 'hi' ? 'Pjesa e lartë · ' + f2(g.H) + '–' + f2(g.hMax) + ' m' : 'Pjesa e ulët · ' + f2(g.H2) + '–' + f2(g.steps[0].y0) + ' m'; s += `<rect x="${(X(L * 0.62) - 86).toFixed(1)}" y="${(Y((sp.x0 + sp.x1) / 2) - 12).toFixed(1)}" width="172" height="18" fill="${pal.bg}" opacity="0.9"/>` + txt(X(L * 0.62), Y((sp.x0 + sp.x1) / 2) + 2, lbl, pal, { size: 11, w: 600, fill: sp.part === 'hi' ? pal.ink : pal.dim }); });
+      if (res.crane) {
+        const c = res.crane;
+        [c.xL, c.xR].forEach(x => { s += line(X(0), Y(x), X(L), Y(x), pal.accent, 1.6, '12 4 2 4'); });
+        s += txt(X(L * 0.25), Y(c.xR) + 15, 'Trau i vinçit ' + c.beam.sec.name + ' · vinç ' + String(c.cap).replace('.', ',') + ' t', pal, { size: 10.5, w: 600, fill: pal.accent });
+      }
+    }
     // dyert dhe dritaret
     s += planOpenings(res, inp, pal, X, Y, k);
     // shkallët
@@ -241,7 +342,8 @@ window.Draw = (function () {
     const U = c => flip ? Lw - c : c;
     const tops = [];
     xs.forEach((x, i) => { tops.push([x, yR(x)]); if (inp.roof === 'duo' && i < xs.length - 1) { const xm = (x + xs[i + 1]) / 2; tops.push([xm, yR(xm)]); } });
-    const Hr = Math.max(...tops.map(t => t[1]));
+    const stp = res.geo && res.geo.step ? res.geo : null;
+    const Hr = stp ? stp.hMax : Math.max(...tops.map(t => t[1]));
     const hw = gab ? H : yR(sd === 'left' ? W : 0);
     const items = (res.open && res.open.lay && res.open.lay[sd]) || [];
     const winRows = [];
@@ -258,7 +360,8 @@ window.Draw = (function () {
     const axisName = gab ? 'AKSI ' + (sd === 'front' ? '1' : String(nb + 1)) : 'AKSI ' + (sd === 'left' ? (LET[xs.length - 1] || '?') : 'A');
     s += txt(16, 24, FTITLE[sd] + ' · ' + axisName, pal, { size: 14, w: 700, anchor: 'start', ls: 1 });
     if (gab) {
-      const outline = [[0, 0], ...tops.map(t => [U(t[0]), t[1]]).sort((a, b) => a[0] - b[0]), [W, 0]];
+      const topPts = stp ? (flip ? stp.outline.slice().reverse() : stp.outline).map(p => [U(p[0]), p[1]]) : tops.map(t => [U(t[0]), t[1]]).sort((a, b) => a[0] - b[0]);
+      const outline = [[0, 0], ...topPts, [W, 0]];
       const d = 'M' + outline.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' L') + ' Z';
       const cid = 'gab' + sd;
       s += `<defs><clipPath id="${cid}"><path d="${d}"/></clipPath></defs>`;
@@ -270,14 +373,15 @@ window.Draw = (function () {
       xs.forEach(x => { s += line(X(U(x)), Y(0), X(U(x)), Y(yR(x)), pal.steel, 1, '6 4'); });
       res.posts.forEach(p => { s += line(X(U(p.x)), Y(0), X(U(p.x)), Y(yR(p.x)), pal.steel, 0.8, '3 4'); });
       s += `<path d="${d}" fill="none" stroke="${pal.ink}" stroke-width="1.8"/>`;
-      const tp = tops.map(t => [U(t[0]), t[1]]).sort((a, b) => a[0] - b[0]);
+      const tp = topPts;
       s += `<path d="M${tp.map(p => X(p[0]).toFixed(1) + ' ' + (Y(p[1]) - 3).toFixed(1)).join(' L')}" fill="none" stroke="${pal.steel}" stroke-width="3"/>`;
     } else {
       if (Hr > hw + 0.05) s += `<path d="M${X(0)} ${Y(hw)} L${X(L)} ${Y(hw)} L${X(L)} ${Y(Hr)} L${X(0)} ${Y(Hr)} Z" fill="${pal.dim}" opacity="0.12" stroke="${pal.dim}" stroke-width="0.8"/>`;
       s += `<rect x="${X(0)}" y="${Y(hw)}" width="${L * k}" height="${hw * k}" fill="${pal.steel}" fill-opacity="0.06"/>`;
       if (sock > 0.05) s += `<rect x="${X(0)}" y="${Y(sock)}" width="${L * k}" height="${sock * k}" fill="url(#hatch)" stroke="${pal.dim}" stroke-width="0.7"/>`;
       const rl = res.rail;
-      for (let q = 0; q < rl.n; q++) { const y = Math.min(hw - 0.15, sock + 0.25 + q * (hw - sock - 0.25) / Math.max(1, rl.n - 1)); s += line(X(0), Y(y), X(L), Y(y), pal.dim, 1.4); }
+      const nRl = stp && hw < stp.H - 0.01 && rl.n2 ? rl.n2 : rl.n;
+      for (let q = 0; q < nRl; q++) { const y = Math.min(hw - 0.15, sock + 0.25 + q * (hw - sock - 0.25) / Math.max(1, nRl - 1)); s += line(X(0), Y(y), X(L), Y(y), pal.dim, 1.4); }
       const cb = Math.max(3, res.frame.col.b / 1000 * k);
       for (let i = 0; i <= nb; i++) s += `<rect x="${(X(U(i * sb)) - cb / 2).toFixed(1)}" y="${Y(hw).toFixed(1)}" width="${cb.toFixed(1)}" height="${(hw * k).toFixed(1)}" fill="${pal.steel}"/>`;
       s += line(X(0), Y(hw), X(L), Y(hw), pal.steel, 3);

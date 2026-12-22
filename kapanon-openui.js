@@ -69,7 +69,7 @@ window.OpenUI = (function () {
     h += `<div class="oui-h"><span>Dritaret</span><small>një rresht për çdo lartësi</small></div>`;
     if (!wins.length) h += `<p class="oui-note">Pa dritare.</p>`;
     wins.forEach((w, i) => {
-      const top = H - w.sill - w.h;
+      const top = st.o.H(w.side) - w.sill - w.h;
       h += `<div class="oui-row" data-g="wins" data-i="${i}"><div class="oui-top"><div class="inp"><select data-f="side" aria-label="Fasada"${dis}>${opt(SIDES, w.side)}</select></div><button type="button" class="oui-x" data-act="del" aria-label="Hiq rreshtin" title="Hiq">×</button></div>`;
       h += `<div class="oui-g"><label>Copë${numIn('n', w.n, LIM.nw, '', 1)}</label><label>Gjerësia${numIn('w', w.w, LIM.w, 'm', 0.1)}</label><label>Lartësia${numIn('h', w.h, LIM.h, 'm', 0.1)}</label></div>`;
       h += `<div class="oui-g two"><label>Nga toka (parapeti)${numIn('sill', r2(w.sill), LIM.sill, 'm', 0.05)}</label><label class="${top < 0.2 ? 'oui-bad' : ''}" data-top>Deri te streha${numIn('top', r2(top), [-15, 15], 'm', 0.05)}</label></div>`;
@@ -86,7 +86,7 @@ window.OpenUI = (function () {
     const { wins } = data(st), H = st.o.H();
     st.el.querySelectorAll('.oui-row[data-g="wins"]').forEach(r => {
       const w = wins[+r.dataset.i]; if (!w) return;
-      const t = $in(r, 'top'), s = $in(r, 'sill'), top = H - w.sill - w.h;
+      const t = $in(r, 'top'), s = $in(r, 'sill'), top = st.o.H(w.side) - w.sill - w.h;
       if (t && document.activeElement !== t) t.value = r2(top);
       if (s && document.activeElement !== s) s.value = r2(w.sill);
       const lb = r.querySelector('[data-top]'); if (lb) lb.classList.toggle('oui-bad', top < 0.2);
@@ -108,11 +108,11 @@ window.OpenUI = (function () {
     else {
       let v = num(t.value);
       const lim = f === 'n' ? (g === 'wins' ? LIM.nw : LIM.n) : f === 'top' ? [-15, 15] : LIM[f];
-      if (v == null) { if (typing) return; v = f === 'top' ? st.o.H() - it.sill - it.h : it[f]; }
+      if (v == null) { if (typing) return; v = f === 'top' ? st.o.H(it.side) - it.sill - it.h : it[f]; }
       if (typing && (v < lim[0] || v > lim[1])) return;
       v = Math.min(lim[1], Math.max(lim[0], v));
       if (f === 'n') v = Math.round(v);
-      if (f === 'top') it.sill = r2(Math.max(0, st.o.H() - v - it.h));
+      if (f === 'top') it.sill = r2(Math.max(0, st.o.H(it.side) - v - it.h));
       else it[f] = r2(v);
     }
     st.o.set(d.doors, d.wins, typing);
@@ -129,7 +129,7 @@ window.OpenUI = (function () {
       d.doors.push({ side, type: last ? last.type : 'seks', n: 1, w: last ? last.w : 4, h: last ? last.h : 4.5, motor: last ? !!last.motor : true });
     }
     if (act === 'addWin') {
-      const last = d.wins.slice(-1)[0], H = st.o.H();
+      const last = d.wins.slice(-1)[0], H = st.o.H(last ? last.side : 'left');
       if (last) {
         const sill = r2(last.sill + last.h + 1);
         d.wins.push(sill + last.h <= H - 0.3 ? { side: last.side, n: last.n, w: last.w, h: last.h, sill } : { side: SIDES.map(s => s[0]).find(s => !d.wins.some(w => w.side === s)) || last.side, n: last.n, w: last.w, h: last.h, sill: last.sill });

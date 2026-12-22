@@ -14,9 +14,10 @@
 
   const CITIES = [['Elbasan', 0.8, 24, 'III', 0.25], ['Tiranë', 0.8, 25, 'III', 0.25], ['Durrës', 0.6, 27, 'II', 0.30], ['Shkodër', 1.0, 26, 'III', 0.28], ['Vlorë', 0.6, 28, 'II', 0.30], ['Fier', 0.6, 26, 'II', 0.27], ['Lushnjë', 0.6, 25, 'II', 0.25], ['Kavajë', 0.6, 26, 'II', 0.28], ['Lezhë', 0.8, 26, 'III', 0.28], ['Krujë / Fushë-Krujë', 0.8, 25, 'III', 0.27], ['Berat', 0.8, 24, 'III', 0.22], ['Korçë', 2.0, 25, 'III', 0.25], ['Pogradec', 1.8, 25, 'III', 0.27], ['Gjirokastër', 1.2, 25, 'III', 0.22], ['Sarandë', 0.6, 27, 'II', 0.30], ['Përmet', 1.2, 24, 'III', 0.24], ['Kukës', 2.0, 24, 'III', 0.18], ['Peshkopi', 2.0, 24, 'III', 0.22], ['Kosovë / tjetër', 1.2, 25, 'III', 0.25]];
   // vetëm këto fusha i zgjedh klienti; pjesa tjetër vendoset nga inxhinieri
-  const CLIENT_KEYS = ['L', 'W', 'H', 'roof', 'slopePct', 'nSpans', 'sockel', 'roofType', 'roofT', 'roofCore', 'wallType', 'wallT', 'wallCore', 'skyPct', 'pv',
+  const CLIENT_KEYS = ['form', 'W1', 'H1', 'W2', 'H2', 'annex', 'roofHi', 'crane', 'craneH', 'L', 'W', 'H', 'roof', 'slopePct', 'nSpans', 'sockel', 'roofType', 'roofT', 'roofCore', 'wallType', 'wallT', 'wallCore', 'skyPct', 'pv',
     'mezz', 'mL', 'mW', 'mH', 'mUse', 'mDeck', 'stairs', 'stairShape', 'stairW', 'stairCount', 'stairRise', 'doors', 'wins', 'partA', 'city'];
   const DEF = {
+    form: 'std', W1: 10, H1: 8.2, W2: 10, H2: 3, annex: 1, roofHi: 'mono', crane: 5, craneH: 6.4,
     L: 40, W: 20, H: 6, roof: 'duo', slopePct: 10, nSpans: 1, sockel: 0,
     roofType: 'panel', roofT: 40, roofCore: 'PU', wallType: 'panel', wallT: 40, wallCore: 'PU', skyPct: 0, pv: false,
     mezz: false, mL: 12, mW: 10, mH: 3.5, mUse: 'B', mDeck: 'komp', stairs: 'none', stairShape: 'auto', stairW: 1.1, stairCount: 1, stairRise: 3,
@@ -38,12 +39,19 @@
   /* ---------------- fushat ---------------- */
   const SECTIONS = [
     { id: 'dim', n: 1, t: 'Dimensionet', f: [
-      { k: 'L', l: 'Gjatësia', u: 'm', min: 6, max: 200, step: 0.5 },
-      { k: 'W', l: 'Gjerësia', u: 'm', min: 5, max: 80, step: 0.5 },
-      { k: 'H', l: 'Lartësia e murit', u: 'm', min: 3, max: 14, step: 0.1, help: 'Lartësia në strehë, nga dyshemeja te çatia.' },
+      { k: 'form', l: 'Lloji i kapanonit', t: 'seg', w2: 1, o: [['std', 'Standard'], ['step', 'Me dy nivele']], hint: () => isStep() ? 'Një pjesë e lartë (për vinç ose makineri) dhe një pjesë e ulët ngjitur, për zyra, depo ose punëtori.' : '' },
+      { k: 'L', l: 'Gjatësia', u: 'm', min: 6, max: 200, step: 0.5, w2f: isStep },
+      { k: 'W', l: 'Gjerësia', u: 'm', min: 5, max: 80, step: 0.5, show: () => !isStep() },
+      { k: 'H', l: 'Lartësia e murit', u: 'm', min: 3, max: 14, step: 0.1, help: 'Lartësia në strehë, nga dyshemeja te çatia.', show: () => !isStep() },
+      { k: 'W1', l: 'Gjerësia e pjesës së lartë', u: 'm', min: 6, max: 40, step: 0.5, show: isStep },
+      { k: 'H1', l: 'Lartësia e murit · pjesa e lartë', u: 'm', min: 4, max: 16, step: 0.1, show: isStep, help: 'Në murin e jashtëm, ku çatia është më e ulët.' },
+      { k: 'W2', l: 'Gjerësia e pjesës së ulët', u: 'm', min: 3, max: 30, step: 0.5, show: isStep },
+      { k: 'H2', l: 'Lartësia e murit · pjesa e ulët', u: 'm', min: 2.5, max: 10, step: 0.1, show: isStep, hint: () => { const top = inp.H2 + inp.slopePct / 100 * inp.W2; return top > inp.H1 - 0.8 ? 'Pjesa e ulët arrin ' + f2(top) + ' m te kalimi; ul lartësinë ose gjerësinë e saj.' : 'Te kalimi në pjesën e lartë: ' + f2(top) + ' m.'; } },
+      { k: 'annex', l: 'Pjesa e ulët', t: 'seg', num: 1, w2: 1, show: isStep, o: [[1, 'Në njërën anë'], [2, 'Në të dyja anët']] },
       { k: 'slopePct', l: 'Pjerrësia e çatisë', u: '%', min: 3, max: 30, step: 0.5 },
-      { k: 'roof', l: 'Forma e çatisë', t: 'seg', w2: 1, o: [['duo', 'Me dy ujëra'], ['mono', 'Me një ujë']] },
-      { k: 'nSpans', l: 'Rreshta kolonash në mes', t: 'seg', w2: 1, num: 1, o: [[1, 'Asnjë'], [2, '1 rresht'], [3, '2 rreshta'], [4, '3 rreshta']], hint: () => inp.W / inp.nSpans > 30 ? 'Për gjerësi mbi 30 m pa kolona inxhinieri mund të propozojë kolona të ndërmjetme.' : '' },
+      { k: 'roof', l: 'Forma e çatisë', t: 'seg', w2: 1, o: [['duo', 'Me dy ujëra'], ['mono', 'Me një ujë']], show: () => !isStep() },
+      { k: 'roofHi', l: 'Çatia e pjesës së lartë', t: 'seg', w2: 1, o: [['mono', 'Me një ujë'], ['duo', 'Me dy ujëra']], show: isStep },
+      { k: 'nSpans', l: 'Rreshta kolonash në mes', t: 'seg', w2: 1, num: 1, o: [[1, 'Asnjë'], [2, '1 rresht'], [3, '2 rreshta'], [4, '3 rreshta']], show: () => !isStep(), hint: () => inp.W / inp.nSpans > 30 ? 'Për gjerësi mbi 30 m pa kolona inxhinieri mund të propozojë kolona të ndërmjetme.' : '' },
       { k: 'sockel', l: 'Mur betoni në bazë (nëse ka)', u: 'm', min: 0, max: 3, step: 0.1, w2: 1 }
     ] },
     { id: 'clad', n: 2, t: 'Mbulesa dhe muret', f: [
@@ -56,7 +64,12 @@
       { k: 'skyPct', l: 'Dritë natyrale në çati', u: '%', min: 0, max: 20, step: 1 },
       { k: 'pv', l: 'Do të vendos panele diellore në çati', t: 'tog', w2: 1 }
     ] },
-    { id: 'mezz', n: 3, t: 'Kat i ndërmjetëm', f: [
+    { id: 'crane', n: 3, t: 'Vinçi', show: isStep, f: [
+      { k: 'crane', l: 'Vinç urë në pjesën e lartë', t: 'seg', w2: 1, num: 1, o: [[0, 'Pa vinç'], [2, '2 t'], [3.2, '3,2 t'], [5, '5 t'], [10, '10 t']] },
+      { k: 'craneH', l: 'Lartësia e shinës së vinçit', u: 'm', min: 2.5, max: 14, step: 0.1, w2: 1, show: () => inp.crane > 0, help: 'Nga dyshemeja te koka e shinës.', hint: () => { const c = E.CRANES[inp.crane], free = inp.H1 - inp.craneH; return c ? (free < c.clr ? 'Mbi shinë mbeten vetëm ' + f2(free) + ' m; për këtë vinç duhen rreth ' + f2(c.clr) + ' m. Ul shinën ose ngri pjesën e lartë.' : 'Mbi shinë mbeten ' + f2(free) + ' m deri te strehë.') : ''; } },
+      { k: '_craneNote', t: 'note', w2: 1, html: () => inp.crane > 0 ? 'Llogarisim trarët e vinçit, konsolat dhe kolonat për vinçin. Vetë vinçin e ofrojmë veçmas, sipas modelit që zgjidhni.' : '' }
+    ] },
+    { id: 'mezz', n: 3, t: 'Kat i ndërmjetëm', show: () => !isStep(), f: [
       { k: 'mezz', l: 'Dua mezaninë / kat të ndërmjetëm', t: 'tog', w2: 1 },
       { k: 'mL', l: 'Gjatësia', u: 'm', min: 2, max: 200, step: 0.5, show: () => inp.mezz },
       { k: 'mW', l: 'Gjerësia', u: 'm', min: 2, max: 80, step: 0.5, show: () => inp.mezz },
@@ -77,10 +90,12 @@
     ] }
   ];
   const FIELD = {}; SECTIONS.forEach(s => s.f.forEach(f => { FIELD[f.k] = f; }));
+  function isStep() { return inp.form === 'step'; }
 
   function fieldHTML(f) {
     const id = 'c-' + f.k, cls = 'f' + (f.w2 ? ' w2' : '');
     const help = f.help ? `<small class="help">${f.help}</small>` : '';
+    if (f.t === 'note') return `<div class="f w2" data-k="${f.k}"><small class="help" style="display:block"></small></div>`;
     if (f.t === 'open') return `<div class="f w2" data-k="${f.k}"><small class="help">Fasada ballore është ajo nga hyni; majtas dhe djathtas janë siç i shihni duke qëndruar përballë saj.</small><div id="openUI"></div></div>`;
     if (f.t === 'tog') return `<div class="${cls}" data-k="${f.k}"><label class="tog"><input type="checkbox" id="${id}"><span>${f.l}</span></label><small class="hint"></small></div>`;
     if (f.t === 'seg') return `<div class="${cls}" data-k="${f.k}"><span class="fl" id="${id}-l">${f.l}</span><div class="seg" role="group" aria-labelledby="${id}-l">${f.o.map(o => `<button type="button" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div><small class="hint"></small>${help}</div>`;
@@ -91,7 +106,7 @@
     $('#cfgSteps').innerHTML = SECTIONS.map(s => `<section class="step" id="st-${s.id}"><h3><span class="sn">${s.n}</span>${s.t}</h3><div class="fields">${s.f.map(fieldHTML).join('')}</div></section>`).join('');
     $$('#cfgSteps .f').forEach(el => {
       const f = FIELD[el.dataset.k];
-      if (f.t === 'open') return;
+      if (f.t === 'open' || f.t === 'note') return;
       if (f.t === 'seg') el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (editing) setVal(f.k, f.num ? +b.dataset.v : b.dataset.v); }));
       else if (f.t === 'tog') $('input', el).addEventListener('change', e => setVal(f.k, e.target.checked));
       else if (f.t === 'sel') $('select', el).addEventListener('change', e => setVal(f.k, f.num ? +e.target.value : e.target.value));
@@ -103,16 +118,19 @@
     });
     openUI = window.OpenUI ? OpenUI.mount($('#openUI'), {
       get: () => ({ doors: inp.doors || [], wins: inp.wins || [] }),
-      H: () => inp.H,
+      H: side => !isStep() ? inp.H : (side === 'right' || (side === 'left' && inp.annex === 2)) ? inp.H2 : inp.H1,
       set: (doors, wins, typing) => { if (!editing) return; inp.doors = doors; inp.wins = wins; if (mode === 'new') LS.set('kap.client.draft', inp); else markChanged(); clearTimeout(setVal.t); setVal.t = setTimeout(compute, typing ? 400 : 120); }
     }) : null;
     refreshForm();
   }
   let openUI = null;
   function refreshForm() {
+    SECTIONS.forEach(s => { const se = $('#st-' + s.id); if (se) se.hidden = s.show ? !s.show() : false; });
     SECTIONS.forEach(s => s.f.forEach(f => {
       const el = $(`#cfgSteps [data-k="${f.k}"]`); if (!el) return;
       el.hidden = f.show ? !f.show() : false;
+      if (f.w2f) el.classList.toggle('w2', !!f.w2f());
+      if (f.t === 'note') { const h = $('.help', el); h.textContent = f.html(); el.hidden = el.hidden || !h.textContent; return; }
       if (f.t === 'open') { if (openUI) openUI.setEnabled(editing); return; }
       const v = inp[f.k];
       if (f.t === 'seg') el.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(String(v) === b.dataset.v)); b.disabled = !editing; });
@@ -140,9 +158,14 @@
     o.slope = src.slopePct / 100;
     o.mW = Math.min(src.mW, src.W); o.mL = Math.min(src.mL, src.L); o.mH = Math.min(src.mH, src.H - 0.5);
     o.mG2 = (E.USES[src.mUse] || E.USES.B).g2;
+    if (src.form === 'step') {
+      const nA = src.annex === 2 ? 2 : 1;
+      Object.assign(o, { W: src.W1 + nA * src.W2, H: src.H1, roof: src.roofHi, nSpans: 1, mezz: false, stairs: 'none', annex: nA, crane: +src.crane || 0, craneH: Math.min(src.craneH, src.H1 - 0.4) });
+    }
     return o;
   }
   function summary(i, r) {
+    if (i.form === 'step') return summaryStep(i);
     const parts = [`Kapanon ${f1(i.L)} × ${f1(i.W)} m`, `H ${f2(i.H)} m`, (i.roof === 'duo' ? 'çati me dy ujëra ' : 'çati me një ujë ') + fmt(i.slopePct, 1) + '%'];
     parts.push(i.roofType === 'panel' ? `panel ${i.roofT}/${i.wallType === 'panel' ? i.wallT : 0} mm` : 'llamarinë');
     if (i.mezz) parts.push(`mezaninë ${fmt(Math.min(i.mL, i.L) * Math.min(i.mW, i.W), 0)} m² në +${f2(i.mH)}`);
@@ -155,6 +178,19 @@
     parts.push(i.city);
     return { title: `Kapanon ${f1(i.L)} × ${f1(i.W)} m`, text: parts.join(', '), area: i.L * i.W, mezzArea: i.mezz ? Math.min(i.mL, i.L) * Math.min(i.mW, i.W) : 0, L: i.L, W: i.W, H: i.H };
   }
+  function summaryStep(i) {
+    const nA = i.annex === 2 ? 2 : 1, W = i.W1 + nA * i.W2;
+    const parts = [`Kapanon me dy nivele ${f1(i.L)} × ${f1(W)} m`, `pjesa e lartë ${f1(i.W1)} m, H ${f2(i.H1)} m, çati ${i.roofHi === 'duo' ? 'me dy ujëra' : 'me një ujë'} ${fmt(i.slopePct, 1)}%`, `pjesa e ulët ${nA === 2 ? '2 × ' : ''}${f1(i.W2)} m, H ${f2(i.H2)} m`];
+    parts.push(+i.crane > 0 ? `vinç urë ${fmt(+i.crane, 1)} t, shina +${f2(i.craneH)} m` : 'pa vinç');
+    parts.push(i.roofType === 'panel' ? `panel ${i.roofT}/${i.wallType === 'panel' ? i.wallT : 0} mm` : 'llamarinë');
+    const R = E.openingRows(i), nd = R.doors.filter(d => d.type !== 'kemb').reduce((a, d) => a + d.n, 0), np = R.doors.filter(d => d.type === 'kemb').reduce((a, d) => a + d.n, 0), nw = R.wins.reduce((a, w) => a + w.n, 0);
+    if (nd) parts.push(`${nd} dyer industriale`);
+    if (np) parts.push(`${np} këmbësore`);
+    if (nw) parts.push(`${nw} dritare`);
+    if (i.pv) parts.push('me panele diellore');
+    parts.push(i.city);
+    return { title: `Kapanon me dy nivele ${f1(i.L)} × ${f1(W)} m`, text: parts.join(', '), area: i.L * W, mezzArea: 0, L: i.L, W, H: i.H1, form: 'step' };
+  }
   function compute() {
     engIn = engineInput(inp);
     try { res = E.design(engIn); } catch (e) { console.error(e); return; }
@@ -164,6 +200,7 @@
       q.area.mezz ? ['Mezanina', fmt(q.area.mezz, 0) + ' m²'] : null,
       ['Lartësia në kulm', f2(res.cl.hr) + ' m'],
       ['Portale çeliku', res.nFrames + ' × ' + f2(res.bay) + ' m'],
+      res.crane ? ['Vinçi', fmt(res.crane.cap, 1) + ' t · shina +' + f2(res.crane.railTop) + ' m'] : null,
       ['Mbulesa', fmt(q.area.roof + q.area.wall, 0) + ' m²']
     ].filter(Boolean).map(c => `<div class="chip"><span>${c[0]}</span><b>${c[1]}</b></div>`).join('');
     if (window.View3D && View3D.ready && curTab === 'm3d') View3D.build(res, engIn);
@@ -308,6 +345,8 @@
     const draft = LS.get('kap.client.draft');
     if (draft) inp = Object.assign(clone(DEF), E.migrateOpenings(draft));
     if (new URLSearchParams(location.search).get('pv') === '1') inp.pv = true;
+    const vq = new URLSearchParams(location.search).get('v');
+    if (vq === 'dy-nivele' || vq === 'dy') inp.form = 'step'; else if (vq === 'std') inp.form = 'std';
     const mine = LS.get('kap.client.mine') || [];
     if (mine.length) { const a = $('#myReq'); a.hidden = false; a.innerHTML = 'Keni dërguar më parë kërkesën <a href="?k=' + encodeURIComponent(mine[0].token) + '">' + esc(mine[0].code) + '</a>. Hapeni për të parë statusin.'; }
     refreshForm(); compute();

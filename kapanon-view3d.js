@@ -46,6 +46,8 @@ window.View3D = (function () {
     mats.grate = new THREE.MeshStandardMaterial({ color: 0x9aa3a8, roughness: 0.6, metalness: 0.4, transparent: true, opacity: 0.65 });
     mats.stair = new THREE.MeshStandardMaterial({ color: 0x4c5963, metalness: 0.4, roughness: 0.5 });
     mats.rail = new THREE.MeshStandardMaterial({ color: 0xc9ced2, metalness: 0.5, roughness: 0.4 });
+    mats.crane = new THREE.MeshStandardMaterial({ color: 0xe2ad1f, metalness: 0.3, roughness: 0.5 });
+    mats.dark = new THREE.MeshStandardMaterial({ color: 0x2b3238, metalness: 0.5, roughness: 0.45 });
     const stripes = (base, ln, frac) => {
       const c = document.createElement('canvas'); c.width = 4; c.height = 64;
       const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 4, 64); x.fillStyle = ln; x.fillRect(0, 0, 4, Math.max(2, Math.round(64 * frac)));
@@ -206,98 +208,94 @@ window.View3D = (function () {
     if (!ready || !res) return;
     Object.values(groups).forEach(clearGroup);
     Object.keys(geoCache).forEach(k => { geoCache[k].dispose(); delete geoCache[k]; });
-    const fr = res.frame.fr, col = res.frame.col, raf = res.frame.raf;
-    const W = inp.W, L = inp.L, nb = res.nBays, s = res.bay;
+    const fr = res.frame.fr, geo = res.geo, col = res.frame.col, raf = res.frame.raf;
+    const W = geo.W, L = inp.L, nb = res.nBays, s = res.bay;
     const ox = -W / 2, oz = -L / 2;
     const P = (x, y, z) => V(x + ox, y, z + oz);
-    const yR = fr.yRoof, xs = fr.xs, H = inp.H;
+    const H = inp.H;
     const k = 0.001;
-    const rh = raf.h * k, ch = col.h * k, cb = col.b * k;
-    const slopes = [];
-    for (let i = 0; i < xs.length - 1; i++) {
-      if (inp.roof === 'duo') { const xm = (xs[i] + xs[i + 1]) / 2; slopes.push([xs[i], xm, 1]); slopes.push([xm, xs[i + 1], -1]); }
-    }
-    if (inp.roof === 'mono') slopes.push([0, W, 1]);
+    const SEC = { col, raf, hc: col, hr: raf, lc: res.frame.col2 || col, lr: res.frame.raf2 || raf };
+    const cb = col.b * k;
+    const colAt = x => geo.cols.reduce((a, c) => Math.abs(c.x - x) < Math.abs(a.x - x) ? c : a);
+    const chAt = x => SEC[colAt(x).grp].h * k;
+    const purOf = sg => sg.part === 'lo' && res.purlin2 ? res.purlin2 : res.purlin;
     const zF = []; for (let i = 0; i <= nb; i++) zF.push(i * s);
     const gF = groups.frame;
     // portalet
     zF.forEach(z => {
-      xs.forEach(x => member(gF, col, P(x, 0, z), P(x, yR(x), z), V(1, 0, 0), mats.frame));
-      slopes.forEach(([xa, xb]) => {
-        const a = P(xa, yR(xa), z), b = P(xb, yR(xb), z);
+      geo.cols.forEach(c => member(gF, SEC[c.grp], P(c.x, 0, z), P(c.x, c.top, z), V(1, 0, 0), mats.frame));
+      geo.segs.forEach(sg => {
+        const a = P(sg.x0, sg.y0, z), b = P(sg.x1, sg.y1, z);
         const d = b.clone().sub(a); const up = V(-d.y, d.x, 0).normalize();
-        member(gF, raf, a, b, up, mats.frame);
+        member(gF, SEC[sg.grp], a, b, up, mats.frame);
       });
-      if (fr.Lh > 0) {
-        // haunch si pykë nën trarin e çatisë
-        xs.forEach((x, ci) => {
-          [-1, 1].forEach(sd => {
-            const xe = x + sd * fr.Lh;
-            if (xe < -1e-6 || xe > W + 1e-6) return;
-            const y0 = yR(x), y1 = yR(xe);
-            const nrm = rh / 2;
-            const sh = new THREE.Shape();
-            const pts = [[x, y0 - nrm], [xe, y1 - nrm], [x, y0 - nrm - rh * 0.95]];
-            pts.forEach((p, i) => i ? sh.lineTo(p[0] + ox, p[1]) : sh.moveTo(p[0] + ox, p[1]));
-            const g = new THREE.ExtrudeGeometry(sh, { depth: raf.b * k * 0.9, bevelEnabled: false });
-            const m = new THREE.Mesh(g, mats.frame); m.position.z = z + oz - raf.b * k * 0.45; m.castShadow = true; gF.add(m);
-          });
-        });
-      }
+      // haunch si pykë nën trarin e çatisë
+      geo.haunch.forEach(hn => {
+        const sec = SEC[hn.grp], rh2 = sec.h * k, nrm = rh2 / 2;
+        const sh = new THREE.Shape();
+        const pts = [[hn.x, hn.y0 - nrm], [hn.xe, hn.y1 - nrm], [hn.x, hn.y0 - nrm - rh2 * 0.95]];
+        pts.forEach((p, i) => i ? sh.lineTo(p[0] + ox, p[1]) : sh.moveTo(p[0] + ox, p[1]));
+        const g = new THREE.ExtrudeGeometry(sh, { depth: sec.b * k * 0.9, bevelEnabled: false });
+        const m = new THREE.Mesh(g, mats.frame); m.position.z = z + oz - sec.b * k * 0.45; m.castShadow = true; gF.add(m);
+      });
       // pllakat e bazës
-      xs.forEach(x => box(gF, x + ox, 0.015, z + oz, ch + 0.12, 0.03, cb + 0.12, mats.frame));
+      geo.cols.forEach(c => { const sc = SEC[c.grp]; box(gF, c.x + ox, 0.015, z + oz, sc.h * k + 0.12, 0.03, sc.b * k + 0.12, mats.frame); });
     });
     // rigla e çatisë
     const gP = groups.purl;
-    const pur = res.purlin, ph = pur.sec.h * k;
-    slopes.forEach(([xa, xb, dirS]) => {
-      const a = V(xa, yR(xa), 0), b = V(xb, yR(xb), 0);
+    geo.segs.forEach(sg => {
+      const pur = purOf(sg), ph = pur.sec.h * k, rh2 = SEC[sg.grp].h * k;
+      const a = V(sg.x0, sg.y0, 0), b = V(sg.x1, sg.y1, 0);
       const d = b.clone().sub(a); const len = d.length(); d.normalize();
       const nrm = V(-d.y, d.x, 0);
       const n = pur.nPerSlope;
       for (let q = 0; q < n; q++) {
         let t = q * len / (n - 1);
-        if (dirS < 0) t = len - t; // simetri nga streha
+        if (sg.dir < 0) t = len - t; // simetri nga streha
         t = Math.min(len - 0.12, Math.max(0.12, t));
-        const p = a.clone().add(d.clone().multiplyScalar(t)).add(nrm.clone().multiplyScalar(rh / 2 + ph / 2));
+        const p = a.clone().add(d.clone().multiplyScalar(t)).add(nrm.clone().multiplyScalar(rh2 / 2 + ph / 2));
         member(gP, pur.sec, P(p.x, p.y, -0.05), P(p.x, p.y, L + 0.05), nrm, mats.purl);
       }
     });
     // rigla anësore
-    const rl = res.rail, rb = rl.sec.b * k, rhh = rl.sec.h * k;
-    const sock = Math.min(inp.sockel || 0, H - 1);
-    const railY = []; for (let q = 0; q < rl.n; q++) railY.push(Math.min(H - 0.15, sock + 0.25 + q * (H - sock - 0.25) / Math.max(1, rl.n - 1)));
-    const xL = -(ch / 2 + rhh / 2), xR = W + ch / 2 + rhh / 2;
-    railY.forEach(y => {
-      member(gP, rl.sec, P(xL, y, -0.05), P(xL, y, L + 0.05), V(1, 0, 0), mats.purl);
-      member(gP, rl.sec, P(xR, y, -0.05), P(xR, y + (inp.roof === 'mono' ? 0 : 0), L + 0.05), V(1, 0, 0), mats.purl);
+    const rl = res.rail, rhh = rl.sec.h * k;
+    const sock = Math.min(inp.sockel || 0, (geo.step ? geo.H2 : H) - 1);
+    const wR = geo.walls.right, wL = geo.walls.left;
+    const wallRails = (xw, hBase, n, hTop) => {
+      const ys = []; for (let q = 0; q < n; q++) ys.push(Math.min(hBase - 0.15, sock + 0.25 + q * (hBase - sock - 0.25) / Math.max(1, n - 1)));
+      for (let y = hBase + rl.sp; y < hTop - 0.2; y += rl.sp) ys.push(y);
+      ys.forEach(y => member(gP, rl.sec, P(xw, y, -0.05), P(xw, y, L + 0.05), V(1, 0, 0), mats.purl));
+    };
+    const nOf = w => w.part === 'lo' && rl.n2 ? rl.n2 : rl.n;
+    wallRails(-(chAt(0) / 2 + rhh / 2), wR.hBase, nOf(wR), wR.h);
+    wallRails(W + chAt(W) / 2 + rhh / 2, wL.hBase, nOf(wL), wL.h);
+    // muri mbi çatinë e ulët (kalimi në pjesën e lartë)
+    geo.steps.forEach(st => {
+      const xw = st.x + st.side * (chAt(st.x) / 2 + rhh / 2);
+      for (let y = st.y0 + 0.35; y < st.y1 - 0.2; y += rl.sp) member(gP, rl.sec, P(xw, y, -0.05), P(xw, y, L + 0.05), V(1, 0, 0), mats.purl);
     });
-    if (inp.roof === 'mono') {
-      // muri i lartë: rigla shtesë
-      const Hr = yR(W);
-      for (let y = H + rl.sp; y < Hr - 0.2; y += rl.sp) member(gP, rl.sec, P(xR, y, -0.05), P(xR, y, L + 0.05), V(1, 0, 0), mats.purl);
-    }
     // rigla ballore dhe kolonat e timpanit
     const zG = [-(cb / 2 + rhh / 2), L + cb / 2 + rhh / 2];
-    const Hmax = Math.max(...xs.map(yR), ...(inp.roof === 'duo' ? xs.slice(0, -1).map((x, i) => yR((x + xs[i + 1]) / 2)) : [yR(W)]));
+    const Hmax = geo.hMax;
+    const ivAt = y => {
+      const out = [], O = geo.outline;
+      for (let i = 0; i < O.length - 1; i++) {
+        const [xa, ya] = O[i], [xb, yb] = O[i + 1];
+        if (xb - xa < 1e-9) continue;
+        if (ya > y && yb > y) out.push([xa, xb]);
+        else if (ya > y || yb > y) { const xi = xa + (xb - xa) * (y - ya) / (yb - ya); out.push(ya > y ? [xa, xi] : [xi, xb]); }
+      }
+      const m = [];
+      out.sort((a, b) => a[0] - b[0]).forEach(iv => { if (m.length && iv[0] <= m[m.length - 1][1] + 1e-6) m[m.length - 1][1] = Math.max(m[m.length - 1][1], iv[1]); else m.push(iv.slice()); });
+      return m;
+    };
     for (let y = sock + 0.25; y < Hmax - 0.3; y += rl.sp) {
-      zG.forEach(z => {
-        if (y <= H - 0.05 || inp.roof === 'mono') {
-          let xa = 0, xb = W;
-          if (inp.roof === 'mono' && y > H) xa = (y - H) / (inp.slopePct / 100);
-          if (xb - xa > 0.3) member(gP, rl.sec, P(xa, y, z), P(xb, y, z), V(0, 0, 1), mats.purl);
-        } else {
-          for (let i = 0; i < xs.length - 1; i++) {
-            const dx = (y - H) / (inp.slopePct / 100);
-            const xa = xs[i] + dx, xb = xs[i + 1] - dx;
-            if (xb - xa > 0.3) member(gP, rl.sec, P(xa, y, z), P(xb, y, z), V(0, 0, 1), mats.purl);
-          }
-        }
-      });
+      zG.forEach(z => ivAt(y).forEach(([xa, xb]) => { if (xb - xa > 0.3) member(gP, rl.sec, P(xa, y, z), P(xb, y, z), V(0, 0, 1), mats.purl); }));
     }
     if (res.post) {
       res.posts.forEach(p => {
-        [0, L].forEach(z => member(gF, res.post.sec, P(p.x, 0, z), P(p.x, yR(p.x) - rh / 2, z), V(0, 0, 1), mats.post));
+        const sg = geo.segs.find(g => p.x >= g.x0 - 1e-6 && p.x <= g.x1 + 1e-6), rh2 = SEC[sg ? sg.grp : 'raf'].h * k;
+        [0, L].forEach(z => member(gF, res.post.sec, P(p.x, 0, z), P(p.x, p.h - rh2 / 2, z), V(0, 0, 1), mats.post));
       });
     }
     // kontraventimet
@@ -309,30 +307,32 @@ window.View3D = (function () {
     bays.forEach(bi => {
       if (bi < 0 || bi >= nb) return;
       const z0 = zF[bi], z1 = zF[bi + 1];
-      slopes.forEach(([xa, xb]) => {
-        const np = Math.max(1, Math.round(Math.abs(xb - xa) / Math.max(2.5, br.bp)));
+      geo.segs.forEach(sg => {
+        const rh2 = SEC[sg.grp].h * k, yAt = x => sg.y0 + (sg.y1 - sg.y0) * (x - sg.x0) / (sg.x1 - sg.x0);
+        const np = Math.max(1, Math.round(Math.abs(sg.x1 - sg.x0) / Math.max(2.5, br.bp)));
         for (let q = 0; q < np; q++) {
-          const x0 = xa + (xb - xa) * q / np, x1 = xa + (xb - xa) * (q + 1) / np;
-          const y0 = yR(x0) + rh / 2 + 0.01, y1 = yR(x1) + rh / 2 + 0.01;
+          const x0 = sg.x0 + (sg.x1 - sg.x0) * q / np, x1 = sg.x0 + (sg.x1 - sg.x0) * (q + 1) / np;
+          const y0 = yAt(x0) + rh2 / 2 + 0.01, y1 = yAt(x1) + rh2 / 2 + 0.01;
           rod(gB, P(x0, y0, z0), P(x1, y1, z1), rr, mats.brace);
           rod(gB, P(x1, y1, z0), P(x0, y0, z1), rr, mats.brace);
         }
       });
-      [0, W].forEach(x => {
-        const ht = yR(x), tiers = br.tiers;
+      geo.braceLines.forEach(ln => {
+        const ht = ln.h, tiers = geo.step ? Math.max(1, Math.ceil(ht / (1.3 * s))) : br.tiers;
         for (let t = 0; t < tiers; t++) {
           const ya = ht * t / tiers + 0.2, yb = ht * (t + 1) / tiers - (t === tiers - 1 ? 0.2 : 0);
-          rod(gB, P(x, ya, z0), P(x, yb, z1), wr, mats.brace);
-          rod(gB, P(x, ya, z1), P(x, yb, z0), wr, mats.brace);
+          rod(gB, P(ln.x, ya, z0), P(ln.x, yb, z1), wr, mats.brace);
+          rod(gB, P(ln.x, ya, z1), P(ln.x, yb, z0), wr, mats.brace);
         }
       });
     });
     // shufrat e strehës dhe kulmit
-    const ridgeXs = inp.roof === 'duo' ? xs.slice(0, -1).map((x, i) => (x + xs[i + 1]) / 2) : [];
-    [...xs, ...ridgeXs].forEach(x => {
-      const y = yR(x) - (ridgeXs.includes(x) ? rh * 0.7 : rh * 0.9);
-      member(gB, br.strut.sec, P(x, y, 0), P(x, y, L), V(0, 1, 0), mats.purl);
+    geo.struts.forEach(st => {
+      const rh2 = SEC[st.grp].h * k, y = st.y - (st.ridge ? rh2 * 0.7 : rh2 * 0.9);
+      member(gB, br.strut.sec, P(st.x, y, 0), P(st.x, y, L), V(0, 1, 0), mats.purl);
     });
+    // vinçi urë
+    if (res.crane) buildCrane(res, inp, P, zF, SEC);
     // mezanina
     let mz = null;
     if (res.mezz) {
@@ -372,13 +372,18 @@ window.View3D = (function () {
     if (res.stairs) buildStairs(res, inp, P, mz);
     // mbulesa
     const gC = groups.clad;
-    const roofOff = rh / 2 + ph + 0.02;
-    slopes.forEach(([xa, xb]) => {
-      const a = V(xa, yR(xa), 0), b = V(xb, yR(xb), 0);
+    const wOffAt = x => chAt(x) / 2 + rhh + 0.03;
+    const wOffL = wOffAt(0), wOffR = wOffAt(W);
+    const stepXs = geo.steps.map(st => st.x);
+    geo.segs.forEach(sg => {
+      const ph = purOf(sg).sec.h * k, rh2 = SEC[sg.grp].h * k;
+      const roofOff = rh2 / 2 + ph + 0.02;
+      const a = V(sg.x0, sg.y0, 0), b = V(sg.x1, sg.y1, 0);
       const d = b.clone().sub(a).normalize(); const nrm = V(-d.y, d.x, 0);
       const ext = 0.25;
-      const A = a.clone().sub(d.clone().multiplyScalar(xa < 1e-6 || xa > W - 1e-6 ? ext : 0)).add(nrm.clone().multiplyScalar(roofOff));
-      const B = b.clone().add(d.clone().multiplyScalar(xb > W - 1e-6 || xb < 1e-6 ? ext : 0)).add(nrm.clone().multiplyScalar(roofOff));
+      const extAt = x => (x < 1e-6 || x > W - 1e-6) ? ext : stepXs.some(sx => Math.abs(sx - x) < 1e-6) ? (sg.part === 'lo' ? -wOffAt(x) : wOffAt(x) + 0.12) : 0;
+      const A = a.clone().sub(d.clone().multiplyScalar(extAt(sg.x0))).add(nrm.clone().multiplyScalar(roofOff));
+      const B = b.clone().add(d.clone().multiplyScalar(extAt(sg.x1))).add(nrm.clone().multiplyScalar(roofOff));
       const lenS = A.distanceTo(B), rib = 1 / 0.333;
       quad(gC, [P(A.x, A.y, -0.3), P(B.x, B.y, -0.3), P(B.x, B.y, L + 0.3), P(A.x, A.y, L + 0.3)], mats.roof, [[0, 0], [lenS, 0], [lenS, (L + 0.6) * rib], [0, (L + 0.6) * rib]]);
       if (inp.skyPct > 0) {
@@ -398,31 +403,36 @@ window.View3D = (function () {
         }
       }
     });
-    const wOff = ch / 2 + rhh + 0.03;
     // muret anësore
-    [[-wOff, 0], [W + wOff, W]].forEach(([x, xc]) => {
-      const ht = yR(xc);
+    [[-wOffL, wR.h], [W + wOffR, wL.h]].forEach(([x, ht]) => {
       quad(gC, [P(x, sock, -0.05), P(x, ht + 0.1, -0.05), P(x, ht + 0.1, L + 0.05), P(x, sock, L + 0.05)], mats.wall, [[0, sock], [0, ht + 0.1], [L, ht + 0.1], [L, sock]]);
+    });
+    // muri i kalimit mbi çatinë e ulët
+    const hiSeg = geo.segs.find(sg => sg.part === 'hi');
+    const offHi = hiSeg ? SEC[hiSeg.grp].h * k / 2 + res.purlin.sec.h * k + 0.02 : 0.1;
+    geo.steps.forEach(st => {
+      const sg = geo.segs.find(g => g.part === 'hi' && (Math.abs(g.x0 - st.x) < 1e-6 || Math.abs(g.x1 - st.x) < 1e-6));
+      const upOut = sg ? (Math.abs(sg.x0 - st.x) < 1e-6 ? sg.y0 > sg.y1 : sg.y1 > sg.y0) : false;
+      const x = st.x + st.side * wOffAt(st.x), yt = st.y1 + offHi + (upOut ? 1 : -1) * (inp.slopePct / 100) * wOffAt(st.x);
+      quad(gC, [P(x, st.y0, -0.05), P(x, yt, -0.05), P(x, yt, L + 0.05), P(x, st.y0, L + 0.05)], mats.wall, [[0, st.y0], [0, yt], [L, yt], [L, st.y0]]);
     });
     // timpanet
     const gz = [-(cb / 2 + rhh + 0.03), L + cb / 2 + rhh + 0.03];
     gz.forEach(z => {
-      const pts = [[-wOff, sock], [W + wOff, sock], [W + wOff, yR(W)]];
-      const top = inp.roof === 'duo' ? [...xs.slice(0, -1).map((x, i) => [(x + xs[i + 1]) / 2, yR((x + xs[i + 1]) / 2)]).reverse()] : [];
-      const tp = [];
-      for (let i = xs.length - 1; i >= 0; i--) { tp.push([xs[i] + (i === xs.length - 1 ? wOff : i === 0 ? -wOff : 0), yR(xs[i])]); if (i > 0 && inp.roof === 'duo') { const xm = (xs[i] + xs[i - 1]) / 2; tp.push([xm, yR(xm)]); } }
-      const all = [[-wOff, sock], [W + wOff, sock], ...tp].map(p => [p[0] + ox, p[1]]);
+      const O = geo.outline.map(p => p.slice());
+      O[0][0] -= wOffL; O[O.length - 1][0] += wOffR;
+      const all = [[-wOffL, sock], [W + wOffR, sock]].concat(O.reverse()).map(p => [p[0] + ox, p[1]]);
       poly(gC, all, z + oz, mats.wall);
     });
     if (sock > 0.05) {
-      box(gC, ox - wOff + 0.1, sock / 2, L / 2 + oz, 0.2, sock, L + 0.4, mats.sockel);
-      box(gC, W + ox + wOff - 0.1, sock / 2, L / 2 + oz, 0.2, sock, L + 0.4, mats.sockel);
-      box(gC, W / 2 + ox, sock / 2, oz + gz[0], W + 2 * wOff, sock, 0.2, mats.sockel);
-      box(gC, W / 2 + ox, sock / 2, oz + gz[1], W + 2 * wOff, sock, 0.2, mats.sockel);
+      box(gC, ox - wOffL + 0.1, sock / 2, L / 2 + oz, 0.2, sock, L + 0.4, mats.sockel);
+      box(gC, W + ox + wOffR - 0.1, sock / 2, L / 2 + oz, 0.2, sock, L + 0.4, mats.sockel);
+      box(gC, W / 2 + ox, sock / 2, oz + gz[0], W + wOffL + wOffR, sock, 0.2, mats.sockel);
+      box(gC, W / 2 + ox, sock / 2, oz + gz[1], W + wOffL + wOffR, sock, 0.2, mats.sockel);
     }
     // dyert dhe dritaret sipas fasadave
     const lay = (res.open && res.open.lay) || {};
-    const zF0 = gz[0] - 0.03, zB0 = gz[1] + 0.03, xL0 = W + wOff + 0.03, xR0 = -wOff - 0.03;
+    const zF0 = gz[0] - 0.03, zB0 = gz[1] + 0.03, xL0 = W + wOffR + 0.03, xR0 = -wOffL - 0.03;
     Object.keys(lay).forEach(sd => lay[sd].forEach(it => {
       const a = it.c - it.w / 2, b = it.c + it.w / 2, y0 = it.y0, y1 = it.y1, m = it.kind === 'win' ? mats.win : mats.door;
       if (sd === 'front' || sd === 'back') { const z = sd === 'front' ? zF0 : zB0; quad(gC, [P(a, y0, z), P(b, y0, z), P(b, y1, z), P(a, y1, z)], m); }
@@ -431,7 +441,7 @@ window.View3D = (function () {
     // akset dhe toka
     const gA = groups.axes;
     const letters = 'ABCDEFGHIJ';
-    xs.forEach((x, i) => { dashed(gA, P(x, 0.02, -3), P(x, 0.02, L + 1.5)); label(gA, letters[i] || String(i), P(x, 0.9, -4), 1.6); });
+    geo.cols.forEach((c, i) => { dashed(gA, P(c.x, 0.02, -3), P(c.x, 0.02, L + 1.5)); label(gA, letters[i] || String(i), P(c.x, 0.9, -4), 1.6); });
     zF.forEach((z, i) => { dashed(gA, P(-3, 0.02, z), P(W + 1.5, 0.02, z)); label(gA, String(i + 1), P(-4, 0.9, z), 1.6); });
     const gG = groups.ground;
     const size = Math.max(W, L) * 4 + 60;
@@ -456,6 +466,46 @@ window.View3D = (function () {
     render();
   }
 
+  // vinçi urë: trarët mbi konsola, shinat, ura me karrelet dhe trolej me grep
+  function buildCrane(res, inp, P, zF, SEC) {
+    const c = res.crane, g = groups.frame, k = 0.001, L = inp.L, geo = res.geo;
+    const bs = c.beam.sec, hb = bs.h * k, yAx = c.yCons + hb / 2;
+    const railH = c.C.railH;
+    [c.xL, c.xR].forEach(x => {
+      member(g, bs, P(x, yAx, 0), P(x, yAx, L), V(0, 1, 0), mats.frame);
+      box(g, P(x, 0, 0).x, c.railTop - railH / 2, P(0, 0, L / 2).z, 0.05, railH, L, mats.dark);
+      [0.15, L - 0.15].forEach(z => box(g, P(x, 0, 0).x, c.railTop + 0.12, P(0, 0, z).z, 0.16, 0.24, 0.12, mats.dark));
+    });
+    // konsolat
+    const cs = c.cons.sec, hc = cs.h * k, bcs = cs.b * k;
+    const hiCols = geo.cols.filter(cl => cl.grp === 'hc');
+    zF.forEach(z => hiCols.forEach(cl => {
+      const side = cl.x < (geo.xa + geo.xb) / 2 ? 1 : -1, chh = SEC.hc.h * k;
+      const x0 = cl.x + side * chh / 2, x1 = (side > 0 ? c.xL : c.xR) + side * (bs.b * k / 2 + 0.05);
+      const xc = (x0 + x1) / 2, len = Math.abs(x1 - x0);
+      box(g, P(xc, 0, 0).x, c.yCons - hc / 2, P(0, 0, z).z, len, hc, bcs, mats.frame);
+      // brinja e pjerrët nën konsolë
+      const sh = new THREE.Shape(), xa = P(x0, 0, 0).x, xb = P(x0 + side * len * 0.85, 0, 0).x, yt = c.yCons - hc;
+      sh.moveTo(xa, yt); sh.lineTo(xb, yt); sh.lineTo(xa, yt - len * 0.9); sh.lineTo(xa, yt);
+      const geo2 = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: false });
+      const m = new THREE.Mesh(geo2, mats.frame); m.position.z = P(0, 0, z).z - 0.006; g.add(m);
+    }));
+    // ura e vinçit
+    const zc = Math.min(L - 2.2, Math.max(2.2, L * 0.38)), Lc = c.xR - c.xL;
+    const gh = Math.max(0.45, Math.min(0.9, Lc / 18)), gw = 0.32, yR0 = c.railTop + 0.08;
+    const ext = 0.25;
+    [c.xL, c.xR].forEach(x => box(g, P(x, 0, 0).x, yR0 + 0.17, P(0, 0, zc).z, 0.28, 0.34, c.aw + 0.6, mats.crane));
+    box(g, P((c.xL + c.xR) / 2, 0, 0).x, yR0 + 0.34 + gh / 2, P(0, 0, zc).z, Lc + ext, gh, gw, mats.crane);
+    // trolej me mekanizmin e ngritjes
+    const xt = c.xL + Lc * 0.42;
+    box(g, P(xt, 0, 0).x, yR0 + 0.34 + gh + 0.18, P(0, 0, zc).z, 0.9, 0.36, 0.75, mats.crane);
+    box(g, P(xt, 0, 0).x, yR0 + 0.34 - 0.25, P(0, 0, zc).z + 0.0, 0.55, 0.5, 0.42, mats.dark);
+    const yHook = Math.max(1.6, c.railTop * 0.45);
+    [-0.06, 0.06].forEach(dz => { const a = P(xt, yR0 + 0.05, zc + dz), b = P(xt, yHook + 0.35, zc + dz); rod(g, a, b, 0.008, mats.dark); });
+    box(g, P(xt, 0, 0).x, yHook + 0.2, P(0, 0, zc).z, 0.22, 0.3, 0.16, mats.crane);
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 6, 12, Math.PI * 1.4), mats.dark);
+    hook.position.set(P(xt, 0, 0).x, yHook - 0.02, P(0, 0, zc).z); hook.rotation.z = Math.PI * 0.8; g.add(hook);
+  }
   function buildStairs(res, inp, P, mz) {
     const st = res.stairs, g = groups.stair;
     const W = inp.W, L = inp.L;
@@ -509,11 +559,11 @@ window.View3D = (function () {
       });
     }
   }
-  function setClad(mode, silent) {
+  function setClad(mode, silent, opacity) {
     cladMode = mode;
     if (!ready) return;
     groups.clad.visible = mode > 0;
-    const op = mode === 2 ? 1 : 0.28;
+    const op = mode === 2 ? 1 : (opacity || 0.28);
     [mats.roof, mats.wall].forEach(m => { m.opacity = op; m.transparent = mode !== 2; m.depthWrite = mode === 2; m.needsUpdate = true; });
     if (!silent) render();
   }
