@@ -480,7 +480,7 @@
 
     /* PUNIMET TONA (projekte reale) */
     .pw-section{padding:5rem 0 4.5rem;background:#0f1622;border-top:1px solid #263548}
-    .pw-grid{max-width:1200px;margin:0 auto;padding:0 2rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,380px));justify-content:center;gap:1.5rem}
+    .pw-grid{max-width:1200px;margin:0 auto;padding:0 2rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem}
     .pw-card{background:#1a2535;border:1px solid #263548;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .2s,transform .2s}
     .pw-card:hover{border-color:rgba(244,160,18,.45);transform:translateY(-2px)}
     .pw-media{position:relative;display:block;width:100%;aspect-ratio:4/3;border:0;padding:0;margin:0;background:#0a0e14;cursor:zoom-in;overflow:hidden}
@@ -658,6 +658,20 @@
       </div>
     </article>
 
+    <article class="pw-card" id="pw-mulli">
+      <button class="pw-media" onclick="pwOpen('mulli',0)" aria-label="Shiko fotot e makinerisë">
+        <img src="assets/punime/mulli-01.jpg" alt="Makineri mulliri me bosht vertikal, prodhuar në Elbasan" loading="lazy"/>
+        <span class="pw-status wip">Në prodhim</span>
+        <span class="pw-count"><i class="ti ti-photo"></i> 2</span>
+      </button>
+      <div class="pw-body">
+        <div class="pw-eyebrow">Elbasan · 2026</div>
+        <h3 class="pw-title">Makineri mulliri me bosht vertikal</h3>
+        <p class="pw-desc">Makinë industriale e projektuar dhe e prodhuar sipas porosisë, me suport motori të verifikuar me analizë vibrimesh dhe FEM. Shneku i ngarkimit dhe transportuesi me shirit janë në punim.</p>
+        <ul class="pw-steps"><li class="on">Projektimi</li><li class="on">Mulliri</li><li class="now">Shneku dhe transportuesi në vazhdim</li></ul>
+        <div class="pw-actions"><button class="pw-btn" onclick="pwOpen('mulli',0)">Shiko fotot</button><a class="pw-btn alt" href="#contact">Makineri sipas porosisë</a></div>
+      </div>
+    </article>
 
   </div>
   <p class="pw-social">Më shumë nga kantieri:<a href="https://www.tiktok.com/@oniel.al" target="_blank" rel="noopener"><i class="ti ti-brand-tiktok"></i> TikTok</a>·<a href="https://www.instagram.com/oniel.alb" target="_blank" rel="noopener"><i class="ti ti-brand-instagram"></i> Instagram</a>·<a href="https://www.facebook.com/oniel.steelsolar" target="_blank" rel="noopener"><i class="ti ti-brand-facebook"></i> Facebook</a></p>
@@ -2027,7 +2041,10 @@ const PW = {
     ['titan-02.jpg', 'Modeli i strukturës: portalet, konsolat e vinçit dhe kontraventimet'],
     ['titan-03.jpg', 'Modeli me veshjen e çatisë dhe të fasadave']
   ],
-  mulli: []
+  mulli: [
+    ['mulli-01.jpg', 'Mulliri me bosht vertikal: motori, transmisioni me rrip dhe giara'],
+    ['mulli-02.jpg', 'Giara dhe korniza mbajtëse']
+  ]
 };
 let pwG = null, pwI = 0;
 function pwShow() {
