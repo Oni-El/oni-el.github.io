@@ -477,6 +477,46 @@
     [data-fs-error]:not(:empty){display:block!important}
     [data-fs-success]:not(:empty){display:block!important}
 
+
+    /* PUNIMET TONA (projekte reale) */
+    .pw-section{padding:5rem 0 4.5rem;background:#0f1622;border-top:1px solid #263548}
+    .pw-grid{max-width:1200px;margin:0 auto;padding:0 2rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,380px));justify-content:center;gap:1.5rem}
+    .pw-card{background:#1a2535;border:1px solid #263548;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .2s,transform .2s}
+    .pw-card:hover{border-color:rgba(244,160,18,.45);transform:translateY(-2px)}
+    .pw-media{position:relative;display:block;width:100%;aspect-ratio:4/3;border:0;padding:0;margin:0;background:#0a0e14;cursor:zoom-in;overflow:hidden}
+    .pw-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
+    .pw-card:hover .pw-media img{transform:scale(1.03)}
+    .pw-media.light{background:#fff}
+    .pw-status{position:absolute;top:.7rem;left:.7rem;font-size:9.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 8px;border-radius:3px;background:rgba(10,14,20,.88);color:#7fd18b;border:1px solid rgba(127,209,139,.35)}
+    .pw-status.wip{color:#f4a012;border-color:rgba(244,160,18,.4)}
+    .pw-count{position:absolute;right:.7rem;bottom:.7rem;font-size:11px;color:#e8eaf0;background:rgba(10,14,20,.75);padding:3px 8px;border-radius:3px;display:flex;gap:5px;align-items:center}
+    .pw-body{padding:1.2rem 1.3rem 1.3rem;display:flex;flex-direction:column;gap:.6rem;flex:1}
+    .pw-eyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#f4a012}
+    .pw-title{font-size:17px;font-weight:700;color:#fff;line-height:1.3}
+    .pw-desc{font-size:13px;color:#a0aab8;line-height:1.6}
+    .pw-steps{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:.2rem 0 0;padding:0}
+    .pw-steps li{font-size:10.5px;font-weight:600;color:#607088;border:1px solid #2e3d50;border-radius:20px;padding:3px 10px}
+    .pw-steps li.on{color:#e8eaf0;border-color:rgba(244,160,18,.5)}
+    .pw-steps li.on::before{content:'\2713  ';color:#f4a012}
+    .pw-steps li.now{color:#f4a012;border-color:#f4a012}
+    .pw-actions{margin-top:auto;padding-top:.6rem;display:flex;flex-wrap:wrap;gap:.6rem}
+    .pw-btn{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#f4a012;background:none;border:1px solid #f4a012;padding:9px 14px;border-radius:4px;cursor:pointer;text-decoration:none;transition:all .2s;font-family:inherit}
+    .pw-btn:hover{background:#f4a012;color:#0a0e14}
+    .pw-btn.alt{border-color:#2e3d50;color:#a0aab8}
+    .pw-btn.alt:hover{border-color:#f4a012;background:none;color:#f4a012}
+    .pw-social{text-align:center;margin-top:2.2rem;font-size:13px;color:#a0aab8}
+    .pw-social a{color:#f4a012;text-decoration:none;margin:0 .4rem}
+    .pw-lb{position:fixed;inset:0;z-index:2000;background:rgba(6,9,14,.94);display:none;align-items:center;justify-content:center;flex-direction:column;padding:3.5rem 1rem 1.5rem}
+    .pw-lb.open{display:flex}
+    .pw-lb img{max-width:min(1200px,94vw);max-height:76vh;object-fit:contain;border-radius:4px;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+    .pw-lb-cap{color:#e8eaf0;font-size:14px;margin-top:1rem;text-align:center;max-width:900px}
+    .pw-lb-cap small{display:block;color:#607088;font-size:11px;letter-spacing:1px;margin-top:.3rem}
+    .pw-lb button{position:absolute;background:rgba(26,37,53,.85);border:1px solid #2e3d50;color:#e8eaf0;width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center}
+    .pw-lb button:hover{border-color:#f4a012;color:#f4a012}
+    .pw-lb .pw-x{top:1rem;right:1rem}
+    .pw-lb .pw-p{left:1rem;top:50%;transform:translateY(-50%)}
+    .pw-lb .pw-n{right:1rem;top:50%;transform:translateY(-50%)}
+    @media(max-width:640px){.pw-grid{padding:0 1rem}.pw-lb .pw-p,.pw-lb .pw-n{top:auto;bottom:1rem;transform:none}}
   </style>
 
   <script src="https://unpkg.com/@formspree/ajax@1" defer></script>
@@ -499,6 +539,7 @@
   </a>
   <div class="nav-links">
     <a href="#services">Shërbimet</a>
+    <a href="#punimet">Punimet</a>
     <a href="#products">Produktet</a>
     <a href="kapanon.html" data-tip="Modelo kapanonin tënd">Kapanonë</a>
     <a href="parking.html" data-tip="Modelo carport-in tënd">Carports</a>
@@ -577,13 +618,66 @@
     <span class="hero-scroll-text">Scroll</span>
   </div>
 </div>
+<!-- PUNIMET TONA (projekte reale) -->
+<section class="pw-section" id="punimet">
+  <div class="crs-header">
+    <span class="crs-eyebrow">Projekte reale</span>
+    <h2 class="crs-title">Punimet Tona</h2>
+    <p class="crs-sub">Nga projekti te montimi: punë të projektuara, prodhuara dhe montuara nga ekipi ynë</p>
+    <div class="crs-title-line"></div>
+  </div>
+  <div class="pw-grid">
+
+    <article class="pw-card">
+      <button class="pw-media" onclick="pwOpen('vaqarr',6)" aria-label="Shiko fotot e shtesës së kapanonit">
+        <img src="assets/punime/vaqarr-07.jpg" alt="Montimi i strukturës së çatisë së shtesës së kapanonit në Vaqarr" loading="lazy"/>
+        <span class="pw-status">Projekt real</span>
+        <span class="pw-count"><i class="ti ti-photo"></i> 10</span>
+      </button>
+      <div class="pw-body">
+        <div class="pw-eyebrow">Vaqarr, Tiranë · 2026</div>
+        <h3 class="pw-title">Shtesë kapanoni 17&nbsp;×&nbsp;30&nbsp;m me kat të ndërmjetëm</h3>
+        <p class="pw-desc">Strukturë çeliku e lidhur me një ndërtesë ekzistuese betoni: kolona HEA 260, trarë çatie IPE 270, kat i ndërmjetëm për magazinim dhe veshje me panele sandwich.</p>
+        <ul class="pw-steps"><li class="on">Projektimi</li><li class="on">Prodhimi</li><li class="on">Montimi</li><li class="now">Veshja në vazhdim</li></ul>
+        <div class="pw-actions"><button class="pw-btn" onclick="pwOpen('vaqarr',0)">Shiko fotot</button><a class="pw-btn alt" href="kapanon.html">Konfiguro tëndin</a></div>
+      </div>
+    </article>
+
+    <article class="pw-card">
+      <button class="pw-media" onclick="pwOpen('titan',0)" aria-label="Shiko modelin e kapanonit me dy nivele">
+        <img src="assets/punime/titan-01.jpg" alt="Kapanon me dy nivele dhe vinç urë, vizualizim 3D" loading="lazy"/>
+        <span class="pw-status wip">Në montim</span>
+        <span class="pw-count"><i class="ti ti-photo"></i> 3</span>
+      </button>
+      <div class="pw-body">
+        <div class="pw-eyebrow">Kapanon industrial · 2026</div>
+        <h3 class="pw-title">Kapanon me dy nivele dhe vinç urë, 23,8&nbsp;×&nbsp;20&nbsp;m</h3>
+        <p class="pw-desc">Pjesa e lartë 10 m me trarë vinçi mbi konsola të salduara në kolona; pjesa e ulët 10 m ngjitur, për zyra dhe depo. Portale çeliku me kontraventime në çati dhe në mure.</p>
+        <ul class="pw-steps"><li class="on">Vizatimet e prodhimit</li><li class="on">Prodhimi</li><li class="now">Montimi në vazhdim</li></ul>
+        <div class="pw-actions"><button class="pw-btn" onclick="pwOpen('titan',0)">Shiko modelin</button><a class="pw-btn alt" href="kapanon.html?v=dy-nivele">Konfiguro një të tillë</a></div>
+      </div>
+    </article>
+
+
+  </div>
+  <p class="pw-social">Më shumë nga kantieri:<a href="https://www.tiktok.com/@oniel.al" target="_blank" rel="noopener"><i class="ti ti-brand-tiktok"></i> TikTok</a>·<a href="https://www.instagram.com/oniel.alb" target="_blank" rel="noopener"><i class="ti ti-brand-instagram"></i> Instagram</a>·<a href="https://www.facebook.com/oniel.steelsolar" target="_blank" rel="noopener"><i class="ti ti-brand-facebook"></i> Facebook</a></p>
+</section>
+
+<div class="pw-lb" id="pwLb" role="dialog" aria-modal="true" aria-label="Fotot e projektit" onclick="if(event.target===this)pwClose()">
+  <button class="pw-x" onclick="pwClose()" aria-label="Mbyll"><i class="ti ti-x"></i></button>
+  <button class="pw-p" onclick="pwStep(-1)" aria-label="Para"><i class="ti ti-chevron-left"></i></button>
+  <img id="pwImg" alt=""/>
+  <div class="pw-lb-cap" id="pwCap"></div>
+  <button class="pw-n" onclick="pwStep(1)" aria-label="Pas"><i class="ti ti-chevron-right"></i></button>
+</div>
+
 <!-- PROJECT SLIDER -->
 <div class="crs-section" id="projects">
 
   <!-- Elegant centered title -->
   <div class="crs-header">
     <span class="crs-eyebrow">Portfolio</span>
-    <h2 class="crs-title">Projektet &amp; Punimet Tona</h2>
+    <h2 class="crs-title">Projektim &amp; Partnerë</h2>
     <p class="crs-sub">Vizatime teknike, analiza statike dhe partneritete ndërkombëtare</p>
     <div class="crs-title-line"></div>
   </div>
@@ -1912,6 +2006,46 @@
   });
   // ==== Fund Make.com Webhook Integration ====
 
+</script>
+<script>
+/* Punimet tona: galeria e fotove */
+const PW = {
+  vaqarr: [
+    ['vaqarr-01.jpg', 'Modeli 3D i strukturës: kolonat, trarët, kati i ndërmjetëm dhe riglat, para prerjes'],
+    ['vaqarr-02.jpg', 'Gërmimi për plintat'],
+    ['vaqarr-03.jpg', 'Kolona HEA 260 mbi pllakën e bazës'],
+    ['vaqarr-04.jpg', 'Ngritja e kolonave me vinç'],
+    ['vaqarr-05.jpg', 'Kornizat e para në këmbë'],
+    ['vaqarr-06.jpg', 'Trarët lidhen me murin ekzistues'],
+    ['vaqarr-07.jpg', 'Riglat e çatisë'],
+    ['vaqarr-08.jpg', 'Panelet e çatisë me vinç'],
+    ['vaqarr-09.jpg', 'Veshja me panele sandwich'],
+    ['vaqarr-10.jpg', 'Vizualizimi i objektit të përfunduar']
+  ],
+  titan: [
+    ['titan-01.jpg', 'Vizualizim 3D: pjesa e lartë me vinç urë dhe pjesa e ulët ngjitur'],
+    ['titan-02.jpg', 'Modeli i strukturës: portalet, konsolat e vinçit dhe kontraventimet'],
+    ['titan-03.jpg', 'Modeli me veshjen e çatisë dhe të fasadave']
+  ],
+  mulli: []
+};
+let pwG = null, pwI = 0;
+function pwShow() {
+  const g = PW[pwG], it = g[pwI];
+  const img = document.getElementById('pwImg');
+  img.src = 'assets/punime/' + it[0]; img.alt = it[1];
+  document.getElementById('pwCap').innerHTML = it[1] + '<small>' + (pwI + 1) + ' / ' + g.length + '</small>';
+  [1, -1].forEach(d => { const n = g[(pwI + d + g.length) % g.length]; if (n) new Image().src = 'assets/punime/' + n[0]; });
+}
+function pwOpen(g, i) { if (!PW[g] || !PW[g].length) return; pwG = g; pwI = Math.min(i || 0, PW[g].length - 1); pwShow(); document.getElementById('pwLb').classList.add('open'); document.body.style.overflow = 'hidden'; }
+function pwClose() { document.getElementById('pwLb').classList.remove('open'); document.body.style.overflow = ''; }
+function pwStep(d) { const g = PW[pwG]; pwI = (pwI + d + g.length) % g.length; pwShow(); }
+document.addEventListener('keydown', e => { if (!document.getElementById('pwLb').classList.contains('open')) return; if (e.key === 'Escape') pwClose(); if (e.key === 'ArrowRight') pwStep(1); if (e.key === 'ArrowLeft') pwStep(-1); });
+(function () {
+  const lb = document.getElementById('pwLb'); let x0 = null;
+  lb.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  lb.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) pwStep(dx < 0 ? 1 : -1); x0 = null; });
+})();
 </script>
 </body>
 </html>
