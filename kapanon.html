@@ -199,5 +199,20 @@
   <script src="kapanon-draw.js?v=bec044ea"></script>
   <script src="kapanon-openui.js?v=92d70b6f"></script>
   <script src="kapanon-client.js?v=d78e2f45"></script>
+
+<!-- Matësi i vizitorëve (GoatCounter, falas, pa cookies) -->
+<script>
+  // Numëron klikimet në telefon, WhatsApp dhe email si ngjarje më vete
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || !window.goatcounter || !window.goatcounter.count) return;
+    var h = a.getAttribute('href') || '', ev = null;
+    if (h.indexOf('wa.me') > -1) ev = 'klik-whatsapp';
+    else if (h.indexOf('tel:') === 0) ev = 'klik-telefon';
+    else if (h.indexOf('mailto:') === 0) ev = 'klik-email';
+    if (ev) window.goatcounter.count({ path: ev, title: location.pathname, event: true });
+  }, true);
+</script>
+<script data-goatcounter="https://oni-el.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>

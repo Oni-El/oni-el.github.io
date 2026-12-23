@@ -1519,25 +1519,6 @@
       </div>
     </div>
 
-    <!-- EUROPA/EUROSTEEL -->
-    <div class="partner-card">
-      <div class="partner-logo-wrap">
-        <svg viewBox="0 0 180 44" width="160" xmlns="http://www.w3.org/2000/svg">
-          <rect width="180" height="44" rx="4" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
-          <text x="12" y="20" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#e8eaf0" letter-spacing="1">EUROPA</text>
-          <text x="12" y="35" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#a0aab8" letter-spacing="1">EUROSTEEL Shpk</text>
-        </svg>
-      </div>
-      <div class="partner-flag">🇦🇱</div>
-      <div class="partner-name">Europa &amp; Eurosteel Shpk</div>
-      <div class="partner-role">Eksperiencë Vendore · Shqipëri</div>
-      <div class="partner-desc">10 vjet bashkëpunim aktiv në blerje, shitje dhe prodhim metalik lokal. Rrjet i konsoliduar në tregun shqiptar dhe rajonal. Bazë e eksperiencës industriale të Oni-El.</div>
-      <div class="partner-tags">
-        <span class="ptag">Çelik</span>
-        <span class="ptag">Prodhim Lokal</span>
-        <span class="ptag">Blerje &amp; Shitje</span>
-      </div>
-    </div>
 
     <!-- HYPERTHERM -->
     <a class="partner-card partner-card-link" href="https://www.hypertherm.com/" target="_blank" rel="noopener">
@@ -1593,19 +1574,18 @@
         <input type="hidden" name="_subject" value="Kërkesë e re — Oni-El"/>
         <input type="hidden" name="nipt" value="F00101475L"/>
         <input type="hidden" name="brand" value="Oni-El"/>
-        <input type="hidden" name="_replyto" value="kycykubledi1@gmail.com"/>
         <div class="form-group">
           <label>Emri juaj *</label>
           <input type="text" name="name" required placeholder="Emri dhe mbiemri" data-fs-field/>
           <span data-fs-error="name" style="color:#f87171;font-size:11px"></span>
         </div>
         <div class="form-group">
-          <label>Email *</label>
-          <input type="email" name="email" required placeholder="email@juaj.com" data-fs-field/>
+          <label>Email</label>
+          <input type="email" name="email" placeholder="email@juaj.com" data-fs-field/>
           <span data-fs-error="email" style="color:#f87171;font-size:11px"></span>
         </div>
         <div class="form-group">
-          <label>Telefon</label>
+          <label>Telefon / WhatsApp</label>
           <input type="tel" name="phone" placeholder="+355 69 xxx xxxx"/>
         </div>
         <div class="form-group">
@@ -1754,8 +1734,8 @@
       <form id="modal-form" action="https://formspree.io/f/xpqgpqpo" method="POST" enctype="multipart/form-data">
         <input type="hidden" name="_subject" value="Kërkesë çmimi — Oni-El"/>
         <div class="form-group"><label>Emri *</label><input type="text" name="name" required placeholder="Emri juaj" data-fs-field/><span data-fs-error="name" style="color:#f87171;font-size:11px"></span></div>
-        <div class="form-group"><label>Email *</label><input type="email" name="email" required placeholder="email@juaj.com" data-fs-field/><span data-fs-error="email" style="color:#f87171;font-size:11px"></span></div>
-        <div class="form-group"><label>Telefon</label><input type="tel" name="phone" placeholder="+355 69 xxx xxxx"/></div>
+        <div class="form-group"><label>Email</label><input type="email" name="email" placeholder="email@juaj.com" data-fs-field/><span data-fs-error="email" style="color:#f87171;font-size:11px"></span></div>
+        <div class="form-group"><label>Telefon / WhatsApp</label><input type="tel" name="phone" placeholder="+355 69 xxx xxxx"/></div>
         <div class="form-group"><label>Produkti / Shërbimi</label><input type="text" name="product" id="m-product"/></div>
         <div class="form-group"><label>Detaje</label><textarea name="message" placeholder="Specifikime, dimensione, sasi..." data-fs-field></textarea></div>
         <div class="form-group"><label>Bashkëngjit foto/dokument (opsionale)</label><input type="file" name="attachment" accept="image/*,.pdf,.doc,.docx" /></div>
@@ -2064,5 +2044,61 @@ document.addEventListener('keydown', e => { if (!document.getElementById('pwLb')
   lb.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) pwStep(dx < 0 ? 1 : -1); x0 = null; });
 })();
 </script>
+
+<!-- Butoni WhatsApp që qëndron në ekran -->
+<style>
+  .wa-float{position:fixed;right:18px;bottom:18px;z-index:150;display:flex;align-items:center;gap:.5rem;
+    background:#25D366;color:#fff;text-decoration:none;font:600 15px/1 Inter,system-ui,sans-serif;
+    padding:.8rem 1.1rem;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+  .wa-float:hover{background:#1ebe5b}
+  .wa-float svg{width:22px;height:22px;flex:none}
+  @media (max-width:600px){.wa-float span{display:none}.wa-float{padding:.85rem}}
+</style>
+<a class="wa-float" href="https://wa.me/355683155705?text=Pershendetje%20Oni-El%2C%20dua%20nje%20preventiv." target="_blank" rel="noopener" aria-label="Na shkruani në WhatsApp">
+  <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.2.6 4.4 1.7 6.3L3 29l7.3-1.9c1.8 1 3.8 1.5 5.8 1.5 7 0 12.7-5.7 12.7-12.6S23 3 16 3zm0 23.1c-1.9 0-3.7-.5-5.3-1.4l-.4-.2-4.3 1.1 1.2-4.2-.3-.4a10.4 10.4 0 0 1-1.6-5.4C5.3 9.8 10.1 5.1 16 5.1s10.7 4.7 10.7 10.5S21.9 26.1 16 26.1zm5.9-7.8c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6c.2-.2.2-.3.3-.6.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.5c.2.2 2.4 3.6 5.8 5 .8.4 1.4.6 1.9.7.8.3 1.6.2 2.2.1.7-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>
+  <span>Na shkruani në WhatsApp</span>
+</a>
+
+<script>
+  // Kërkon të paktën email OSE telefon. Kontrollon para Formspree dhe Make.com.
+  window.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || (f.id !== 'contact-form' && f.id !== 'modal-form')) return;
+    var em = (f.querySelector('[name="email"]') || {}).value || '';
+    var ph = (f.querySelector('[name="phone"]') || {}).value || '';
+    var msg = f.querySelector('.oe-contact-msg');
+    if (!em.trim() && !ph.trim()) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!msg) {
+        msg = document.createElement('div');
+        msg.className = 'oe-contact-msg';
+        msg.style.cssText = 'color:#f87171;font-size:13px;margin:.4rem 0 .8rem';
+        msg.textContent = 'Shkruani telefonin ose emailin, që t\'ju kontaktojmë.';
+        var btn = f.querySelector('[type="submit"]');
+        (btn && btn.parentNode === f ? f.insertBefore(msg, btn) : f.appendChild(msg));
+      }
+      msg.style.display = 'block';
+      return;
+    }
+    if (msg) msg.style.display = 'none';
+    if (window.goatcounter && window.goatcounter.count)
+      window.goatcounter.count({ path: 'dergim-formulari', title: f.id, event: true });
+  }, true);
+</script>
+
+<!-- Matësi i vizitorëve (GoatCounter, falas, pa cookies) -->
+<script>
+  // Numëron klikimet në telefon, WhatsApp dhe email si ngjarje më vete
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || !window.goatcounter || !window.goatcounter.count) return;
+    var h = a.getAttribute('href') || '', ev = null;
+    if (h.indexOf('wa.me') > -1) ev = 'klik-whatsapp';
+    else if (h.indexOf('tel:') === 0) ev = 'klik-telefon';
+    else if (h.indexOf('mailto:') === 0) ev = 'klik-email';
+    if (ev) window.goatcounter.count({ path: ev, title: location.pathname, event: true });
+  }, true);
+</script>
+<script data-goatcounter="https://oni-el.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
